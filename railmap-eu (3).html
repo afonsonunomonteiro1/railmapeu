@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RailMap EU — Discover Europe by Rail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #F8F9FC;
+    --bg-alt: #EEF1F8;
+    --navy: #0B1F3A;
+    --navy-mid: #1A3558;
+    --navy-light: #2C5282;
+    --accent: #2D7DD2;
+    --blue-soft: #A8C4E0;
+    --white: #FFFFFF;
+    --text: #0B1F3A;
+    --text-sec: #4A6080;
+    --border: #D6E0EE;
+    --red: #C1272D;
+    --sidebar-w: 320px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; font-size: 16px; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  ::selection { background: var(--accent); color: #fff; }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg-alt); }
+  ::-webkit-scrollbar-thumb { background: var(--blue-soft); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* ─── NAVBAR ─── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 60px; height: 64px;
+    background: rgba(11,31,58,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    transition: all 300ms ease;
+  }
+  nav.scrolled { background: rgba(11,31,58,0.98); }
+  .nav-logo { font-family: 'Cormorant Garamond', serif; font-size: 22px; color: #fff; font-weight: 400; letter-spacing: 0.5px; }
+  .nav-logo span { color: var(--blue-soft); }
+  .nav-links { display: flex; gap: 36px; list-style: none; }
+  .nav-links a { color: rgba(255,255,255,0.7); font-size: 13px; text-decoration: none; letter-spacing: 0.5px; transition: color 200ms; }
+  .nav-links a:hover { color: #fff; }
+  .nav-cta { background: var(--accent); color: #fff; padding: 9px 22px; border-radius: 6px; font-size: 13px; font-weight: 500; text-decoration: none; transition: all 200ms; }
+  .nav-cta:hover { background: #256bb5; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(45,125,210,0.35); }
+
+  /* ─── HERO ─── */
+  #hero {
+    min-height: 100vh;
+    background: linear-gradient(145deg, #0B1F3A 0%, #1A3558 55%, #0d2847 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+    padding: 0 20px;
+  }
+  #hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+    opacity: 0.035; pointer-events: none;
+  }
+  #hero::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0; height: 120px;
+    background: linear-gradient(to bottom, transparent, var(--bg));
+    pointer-events: none;
+  }
+  .hero-content { text-align: center; position: relative; z-index: 1; max-width: 820px; }
+  .hero-eyebrow {
+    font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 500;
+    color: var(--blue-soft); letter-spacing: 4px; text-transform: uppercase;
+    margin-bottom: 28px;
+    opacity: 0; animation: fadeUp 800ms 100ms forwards ease-out;
+  }
+  .hero-title {
+    font-family: 'Cormorant Garamond', serif; font-size: clamp(56px, 8vw, 92px);
+    color: #fff; font-weight: 300; line-height: 1.05; letter-spacing: -1.5px;
+    margin-bottom: 28px;
+    opacity: 0; animation: fadeUp 800ms 300ms forwards ease-out;
+  }
+  .hero-title em { font-style: italic; color: var(--blue-soft); }
+  .hero-sub {
+    font-size: 18px; color: rgba(168,196,224,0.85); font-weight: 300; line-height: 1.7;
+    max-width: 560px; margin: 0 auto 48px;
+    opacity: 0; animation: fadeUp 800ms 500ms forwards ease-out;
+  }
+  .hero-btns {
+    display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;
+    opacity: 0; animation: fadeUp 800ms 700ms forwards ease-out;
+  }
+  .btn-primary {
+    background: #fff; color: var(--navy); padding: 14px 32px; border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+    text-decoration: none; transition: all 200ms ease; letter-spacing: 0.2px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,0,0,0.2); }
+  .btn-secondary {
+    border: 1px solid rgba(255,255,255,0.35); color: #fff; padding: 14px 32px; border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400;
+    text-decoration: none; transition: all 200ms ease; background: transparent;
+  }
+  .btn-secondary:hover { border-color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.06); }
+  .scroll-indicator {
+    position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 1;
+    opacity: 0; animation: fadeUp 800ms 900ms forwards ease-out;
+  }
+  .scroll-indicator span { font-size: 10px; color: rgba(168,196,224,0.6); letter-spacing: 3px; text-transform: uppercase; }
+  .scroll-line {
+    width: 1px; height: 48px; background: linear-gradient(to bottom, rgba(168,196,224,0.6), transparent);
+    animation: scrollPulse 2s infinite ease-in-out;
+  }
+  @keyframes scrollPulse { 0%,100%{opacity:0.4;transform:scaleY(1)} 50%{opacity:1;transform:scaleY(1.1)} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ─── STATS BAR ─── */
+  #stats {
+    background: var(--white); border-bottom: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+  }
+  .stat-item {
+    padding: 48px 40px; text-align: center;
+    border-right: 1px solid var(--border);
+    transition: background 200ms;
+  }
+  .stat-item:last-child { border-right: none; }
+  .stat-item:hover { background: var(--bg-alt); }
+  .stat-num { font-family: 'Cormorant Garamond', serif; font-size: 52px; color: var(--navy); font-weight: 400; line-height: 1; display: block; }
+  .stat-label { font-size: 11px; color: var(--text-sec); letter-spacing: 2.5px; text-transform: uppercase; margin-top: 8px; display: block; }
+
+  /* ─── INTRO SECTION ─── */
+  #intro {
+    background: var(--bg-alt); padding: 100px 80px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: start;
+  }
+  .intro-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(36px, 4vw, 54px); color: var(--navy); font-weight: 300; line-height: 1.2; margin-bottom: 24px; }
+  .intro-text { font-size: 16px; color: var(--text-sec); line-height: 1.85; }
+  .feature-cards { display: flex; flex-direction: column; gap: 16px; }
+  .feature-card {
+    background: var(--white); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
+    padding: 20px 24px; box-shadow: 0 2px 12px rgba(11,31,58,0.06);
+    transition: all 250ms ease;
+  }
+  .feature-card:hover { transform: translateX(4px); box-shadow: 0 4px 20px rgba(11,31,58,0.1); }
+  .feature-card h4 { font-size: 14px; font-weight: 600; color: var(--navy); margin-bottom: 6px; }
+  .feature-card p { font-size: 13px; color: var(--text-sec); line-height: 1.6; }
+
+  /* ─── MAP WRAPPER ─── */
+  #map-section { position: relative; }
+  .map-topbar {
+    background: var(--navy); height: 52px; display: flex; align-items: center;
+    justify-content: space-between; padding: 0 24px; position: sticky; top: 64px; z-index: 900;
+  }
+  .map-topbar-title { font-size: 11px; color: rgba(255,255,255,0.7); letter-spacing: 3px; text-transform: uppercase; font-weight: 500; }
+  .filter-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 14px; border-radius: 20px; font-size: 11px; font-weight: 500;
+    letter-spacing: 0.5px; cursor: pointer; transition: all 200ms ease;
+    border: 1px solid var(--navy-light); color: var(--blue-soft); background: transparent;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .pill.active, .pill:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .map-layout { display: flex; }
+  #sidebar {
+    width: var(--sidebar-w); background: var(--white); border-right: 1px solid var(--border);
+    overflow-y: auto; height: calc(100vh - 116px); position: sticky; top: 116px;
+    flex-shrink: 0;
+  }
+  .sidebar-header { background: var(--navy); padding: 20px 24px; }
+  .sidebar-logo { font-family: 'Cormorant Garamond', serif; font-size: 20px; color: #fff; }
+  .sidebar-logo span { color: var(--blue-soft); }
+  .sidebar-section { padding: 20px 24px; border-bottom: 1px solid var(--border); }
+  .sidebar-section-label { font-size: 10px; color: var(--text-sec); letter-spacing: 2px; text-transform: uppercase; font-weight: 500; margin-bottom: 14px; display: block; }
+  .sidebar-input {
+    width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text);
+    background: var(--white); outline: none; transition: all 200ms; margin-bottom: 10px;
+  }
+  .sidebar-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45,125,210,0.1); }
+  .sidebar-btn {
+    width: 100%; background: var(--navy); color: #fff; padding: 11px; border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    border: none; cursor: pointer; transition: all 200ms;
+    letter-spacing: 0.3px;
+  }
+  .sidebar-btn:hover { background: var(--navy-mid); }
+  .route-result { background: var(--bg-alt); border-radius: 6px; padding: 14px; margin-top: 12px; font-size: 13px; color: var(--text-sec); line-height: 1.7; display: none; }
+  .route-result.show { display: block; }
+  .check-item { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; cursor: pointer; }
+  .check-item input[type="checkbox"] { display: none; }
+  .check-box {
+    width: 16px; height: 16px; border: 1.5px solid var(--navy-light); border-radius: 3px;
+    flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    transition: all 200ms; margin-top: 1px;
+  }
+  .check-item.checked .check-box { background: var(--accent); border-color: var(--accent); }
+  .check-item.checked .check-box::after {
+    content: ''; display: block; width: 9px; height: 5px;
+    border-left: 2px solid #fff; border-bottom: 2px solid #fff;
+    transform: rotate(-45deg) translate(1px,-1px);
+  }
+  .check-label { font-size: 13px; color: var(--text-sec); line-height: 1.5; transition: all 200ms; }
+  .check-item.checked .check-label { text-decoration: line-through; color: var(--border); }
+  .budget-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .budget-select {
+    padding: 9px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text);
+    background: var(--white); outline: none; transition: border-color 200ms;
+  }
+  .budget-select:focus { border-color: var(--accent); }
+  .budget-result { margin-top: 12px; display: none; }
+  .budget-result.show { display: block; }
+  .budget-line { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .budget-line:last-child { border-bottom: none; font-weight: 600; color: var(--navy); font-size: 14px; }
+  .budget-line span:last-child { color: var(--accent); font-weight: 600; }
+
+  #leaflet-map { height: calc(100vh - 116px); flex: 1; }
+
+  /* ─── CUSTOM POPUP ─── */
+  .custom-popup .leaflet-popup-content-wrapper {
+    padding: 0; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 12px 40px rgba(11,31,58,0.18);
+    border: 1px solid var(--border); min-width: 280px;
+  }
+  .custom-popup .leaflet-popup-tip-container { display: none; }
+  .popup-header { background: var(--navy); padding: 16px 20px; }
+  .popup-city { font-family: 'Cormorant Garamond', serif; font-size: 22px; color: #fff; font-weight: 400; line-height: 1.1; }
+  .popup-country { font-size: 11px; color: var(--blue-soft); letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+  .popup-body { padding: 16px 20px; }
+  .popup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .popup-field label { font-size: 10px; color: var(--text-sec); letter-spacing: 1.5px; text-transform: uppercase; display: block; margin-bottom: 3px; }
+  .popup-field span { font-size: 13px; color: var(--navy); font-weight: 500; }
+  .popup-footer { background: var(--bg-alt); padding: 12px 20px; border-top: 1px solid var(--border); }
+  .popup-tip-label { font-size: 10px; font-weight: 600; color: var(--navy); letter-spacing: 1px; text-transform: uppercase; }
+  .popup-tip-text { font-size: 12px; color: var(--text-sec); margin-top: 3px; line-height: 1.5; }
+
+  /* ─── ROUTES SECTION ─── */
+  #routes { padding: 100px 60px; background: var(--bg); }
+  .section-header { margin-bottom: 56px; }
+  .section-eyebrow { font-size: 11px; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; font-weight: 500; margin-bottom: 16px; display: block; }
+  .section-title { font-family: 'Cormorant Garamond', serif; font-size: clamp(36px, 4vw, 52px); color: var(--navy); font-weight: 300; line-height: 1.15; }
+  .routes-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .route-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+    overflow: hidden; transition: all 300ms ease; cursor: pointer; position: relative;
+  }
+  .route-card:hover { transform: translateY(-5px); box-shadow: 0 16px 48px rgba(11,31,58,0.12); border-color: var(--accent); }
+  .route-accent { height: 4px; background: linear-gradient(90deg, var(--navy) 0%, var(--accent) 100%); }
+  .route-card.featured .route-accent { background: linear-gradient(90deg, #7c3aed 0%, var(--navy) 100%); }
+  .route-body { padding: 22px 22px 18px; }
+  .route-badge { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 8px; display: block; }
+  .route-card.featured .route-badge { color: #7c3aed; }
+  .route-name { font-family: 'Cormorant Garamond', serif; font-size: 22px; color: var(--navy); font-weight: 400; line-height: 1.2; margin-bottom: 10px; }
+  .route-countries { font-size: 12px; color: var(--text-sec); line-height: 1.6; margin-bottom: 18px; }
+  .route-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .route-meta-item label { font-size: 10px; color: var(--text-sec); letter-spacing: 1.5px; text-transform: uppercase; display: block; margin-bottom: 3px; }
+  .route-meta-item span { font-size: 14px; color: var(--navy); font-weight: 500; }
+  .route-link { font-size: 11px; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; cursor: pointer; background: none; border: none; font-family: 'DM Sans', sans-serif; padding: 0; transition: color 200ms; }
+  .route-link:hover { color: var(--navy); }
+  .diff-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+  .diff-easy { background: #dcfce7; color: #166534; }
+  .diff-medium { background: #fef9c3; color: #854d0e; }
+  .diff-hard { background: #fee2e2; color: #991b1b; }
+
+  /* ─── GUIDE SECTION ─── */
+  #guide { background: var(--white); padding: 100px 60px; }
+  .guide-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 80px; }
+  .guide-sticky { position: sticky; top: 130px; }
+  .guide-intro { font-size: 15px; color: var(--text-sec); line-height: 1.8; margin-top: 20px; }
+  .accordion-item { border-bottom: 1px solid var(--border); }
+  .accordion-btn {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: 22px 0; background: none; border: none; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 15px; color: var(--navy); font-weight: 400;
+    text-align: left; transition: color 200ms;
+  }
+  .accordion-btn:hover { color: var(--accent); }
+  .accordion-btn:hover .acc-chevron { stroke: var(--accent); }
+  .acc-chevron { width: 16px; height: 16px; flex-shrink: 0; transition: transform 300ms ease; stroke: var(--text-sec); fill: none; }
+  .accordion-item.open .acc-chevron { transform: rotate(180deg); }
+  .accordion-body { max-height: 0; overflow: hidden; transition: max-height 400ms ease; }
+  .accordion-body-inner { padding-bottom: 22px; font-size: 14px; color: var(--text-sec); line-height: 1.85; }
+  .accordion-item.open .accordion-body { max-height: 500px; }
+
+  /* ─── FOOTER ─── */
+  footer { background: var(--navy); padding: 72px 80px 48px; }
+  .footer-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 48px; }
+  .footer-logo { font-family: 'Cormorant Garamond', serif; font-size: 28px; color: #fff; margin-bottom: 12px; }
+  .footer-logo span { color: var(--blue-soft); }
+  .footer-tagline { font-size: 13px; color: var(--blue-soft); max-width: 340px; line-height: 1.7; }
+  .footer-links { display: flex; gap: 48px; }
+  .footer-col h5 { font-size: 11px; color: rgba(255,255,255,0.5); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 16px; }
+  .footer-col a { display: block; font-size: 13px; color: rgba(255,255,255,0.65); text-decoration: none; margin-bottom: 10px; transition: color 200ms; }
+  .footer-col a:hover { color: #fff; }
+  .footer-divider { border: none; border-top: 1px solid rgba(255,255,255,0.08); margin-bottom: 32px; }
+  .footer-bottom { display: flex; justify-content: space-between; align-items: center; }
+  .footer-copy { font-size: 12px; color: rgba(255,255,255,0.3); }
+
+  /* ─── LEGEND ─── */
+  .map-legend {
+    position: absolute; bottom: 24px; right: 24px; z-index: 800;
+    background: var(--white); border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px 20px; box-shadow: 0 4px 20px rgba(11,31,58,0.1); min-width: 170px;
+  }
+  .legend-title { font-size: 10px; color: var(--text-sec); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; display: block; }
+  .legend-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--text); }
+  .legend-line { width: 28px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+  .legend-line.hs { background: #C1272D; }
+  .legend-line.nt { background: #1A3558; height: 2px; border-top: 2px dashed #1A3558; background: transparent; }
+  .legend-line.reg { background: #2D7DD2; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; flex-shrink: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+
+  /* ─── AUTH MODAL ─── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 2000;
+    background: rgba(11,31,58,0.65); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 300ms ease;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--white); border-radius: 14px; width: 420px; max-width: 95vw;
+    box-shadow: 0 32px 80px rgba(11,31,58,0.22);
+    transform: translateY(24px) scale(0.97); transition: all 300ms ease;
+    overflow: hidden;
+  }
+  .modal-overlay.open .modal { transform: translateY(0) scale(1); }
+  .modal-header { background: var(--navy); padding: 28px 32px 24px; }
+  .modal-title { font-family: 'Cormorant Garamond', serif; font-size: 28px; color: #fff; font-weight: 300; }
+  .modal-sub { font-size: 13px; color: var(--blue-soft); margin-top: 6px; }
+  .modal-body { padding: 28px 32px; }
+  .modal-tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  .modal-tab {
+    flex: 1; padding: 10px; font-size: 13px; font-weight: 500; cursor: pointer;
+    background: none; border: none; color: var(--text-sec); font-family: 'DM Sans', sans-serif;
+    border-bottom: 2px solid transparent; transition: all 200ms; margin-bottom: -1px;
+  }
+  .modal-tab.active { color: var(--navy); border-bottom-color: var(--accent); }
+  .modal-tab-content { display: none; }
+  .modal-tab-content.active { display: block; }
+  .auth-input {
+    width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text);
+    background: var(--bg); outline: none; transition: all 200ms; margin-bottom: 12px;
+  }
+  .auth-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45,125,210,0.1); background: var(--white); }
+  .auth-btn {
+    width: 100%; background: var(--navy); color: #fff; padding: 12px; border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+    border: none; cursor: pointer; transition: all 200ms; margin-bottom: 12px;
+  }
+  .auth-btn:hover { background: var(--navy-mid); }
+  .auth-divider { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+  .auth-divider::before, .auth-divider::after { content:''; flex:1; height:1px; background: var(--border); }
+  .auth-divider span { font-size: 11px; color: var(--text-sec); letter-spacing: 1px; }
+  .google-btn {
+    width: 100%; background: var(--white); color: var(--text); padding: 11px; border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+    border: 1px solid var(--border); cursor: pointer; transition: all 200ms;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .google-btn:hover { background: var(--bg-alt); border-color: #aaa; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .google-icon { width: 18px; height: 18px; flex-shrink: 0; }
+  .modal-close {
+    position: absolute; top: 16px; right: 20px; background: none; border: none;
+    color: rgba(255,255,255,0.5); font-size: 22px; cursor: pointer; line-height: 1;
+    transition: color 200ms; z-index: 1;
+  }
+  .modal-close:hover { color: #fff; }
+  .auth-error { background: #fee2e2; color: #991b1b; border-radius: 6px; padding: 10px 14px; font-size: 13px; margin-bottom: 12px; display: none; }
+  .auth-error.show { display: block; }
+
+  /* ─── USER MENU ─── */
+  .user-avatar {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: #fff; cursor: pointer;
+    border: 2px solid rgba(255,255,255,0.25); transition: all 200ms; position: relative;
+  }
+  .user-avatar:hover { border-color: rgba(255,255,255,0.7); }
+  .user-dropdown {
+    position: absolute; top: calc(100% + 10px); right: 0;
+    background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 8px 32px rgba(11,31,58,0.15); min-width: 200px;
+    opacity: 0; pointer-events: none; transform: translateY(6px); transition: all 200ms ease;
+    z-index: 999;
+  }
+  .user-dropdown.open { opacity: 1; pointer-events: all; transform: translateY(0); }
+  .user-dropdown-header { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .user-dropdown-name { font-size: 14px; font-weight: 600; color: var(--navy); }
+  .user-dropdown-email { font-size: 12px; color: var(--text-sec); margin-top: 2px; }
+  .user-dropdown-item {
+    display: block; width: 100%; padding: 10px 18px; font-size: 13px; color: var(--text-sec);
+    background: none; border: none; text-align: left; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    transition: all 150ms;
+  }
+  .user-dropdown-item:hover { background: var(--bg-alt); color: var(--navy); }
+  .user-dropdown-item.danger:hover { background: #fee2e2; color: #991b1b; }
+  .user-dropdown-item:last-child { border-top: 1px solid var(--border); }
+  .nav-auth-wrap { position: relative; display: flex; align-items: center; gap: 12px; }
+
+  /* ─── SAVED ROUTES SIDEBAR ─── */
+  .saved-routes-panel {
+    padding: 0;
+  }
+  .saved-route-item {
+    padding: 12px 24px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: flex-start;
+    transition: background 150ms;
+  }
+  .saved-route-item:hover { background: var(--bg-alt); }
+  .saved-route-name { font-size: 13px; font-weight: 600; color: var(--navy); }
+  .saved-route-cities { font-size: 11px; color: var(--text-sec); margin-top: 3px; line-height: 1.5; }
+  .saved-route-date { font-size: 10px; color: var(--border); margin-top: 4px; }
+  .saved-route-actions { display: flex; gap: 6px; flex-shrink: 0; margin-left: 8px; }
+  .icon-btn {
+    background: none; border: none; cursor: pointer; padding: 4px;
+    color: var(--text-sec); transition: color 200ms; display: flex; align-items: center;
+  }
+  .icon-btn:hover { color: var(--accent); }
+  .icon-btn.del:hover { color: #C1272D; }
+  .empty-saved { padding: 24px; text-align: center; color: var(--text-sec); font-size: 13px; line-height: 1.7; }
+  .save-route-btn {
+    width: 100%; background: var(--accent); color: #fff; padding: 10px; border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    border: none; cursor: pointer; transition: all 200ms; margin-top: 10px;
+  }
+  .save-route-btn:hover { background: #256bb5; }
+  .save-route-btn:disabled { background: var(--border); cursor: not-allowed; color: var(--text-sec); }
+
+  /* ─── TRIP DIARY ─── */
+  .diary-entry {
+    background: var(--bg-alt); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px;
+    border-left: 3px solid var(--accent); position: relative;
+  }
+  .diary-city { font-size: 13px; font-weight: 600; color: var(--navy); }
+  .diary-date { font-size: 10px; color: var(--text-sec); margin-bottom: 6px; }
+  .diary-text { font-size: 12px; color: var(--text-sec); line-height: 1.6; }
+  .diary-del { position: absolute; top: 10px; right: 10px; background: none; border: none; cursor: pointer; color: var(--border); font-size: 14px; transition: color 200ms; }
+  .diary-del:hover { color: #C1272D; }
+  .diary-form { display: flex; flex-direction: column; gap: 8px; }
+  .diary-textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text);
+    background: var(--white); outline: none; resize: vertical; min-height: 70px;
+    transition: border-color 200ms;
+  }
+  .diary-textarea:focus { border-color: var(--accent); }
+
+  /* ─── SHARE MODAL ─── */
+  .share-link-box {
+    display: flex; gap: 8px; margin-top: 12px;
+  }
+  .share-link-input {
+    flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--text-sec);
+    background: var(--bg-alt); outline: none;
+  }
+  .copy-btn {
+    background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 6px;
+    border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 12px;
+    font-weight: 500; transition: all 200ms; white-space: nowrap;
+  }
+  .copy-btn:hover { background: var(--navy-mid); }
+  .copy-btn.copied { background: #166534; }
+
+  /* ─── WEATHER WIDGET ─── */
+  .weather-card {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 100%);
+    border-radius: 8px; padding: 14px 16px; margin-bottom: 8px; color: #fff;
+  }
+  .weather-city { font-size: 12px; color: var(--blue-soft); letter-spacing: 1px; text-transform: uppercase; }
+  .weather-main { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+  .weather-temp { font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 300; }
+  .weather-desc { font-size: 12px; color: rgba(255,255,255,0.7); text-align: right; }
+  .weather-tip { font-size: 11px; color: var(--blue-soft); margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); line-height: 1.5; }
+
+  /* ─── TOAST NOTIFICATION ─── */
+  .toast {
+    position: fixed; bottom: 32px; right: 32px; z-index: 3000;
+    background: var(--navy); color: #fff; padding: 14px 20px; border-radius: 8px;
+    font-size: 13px; font-weight: 500; box-shadow: 0 8px 32px rgba(11,31,58,0.25);
+    transform: translateY(16px); opacity: 0; transition: all 300ms ease;
+    display: flex; align-items: center; gap: 10px; max-width: 320px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-left: 3px solid #22c55e; }
+  .toast.error { border-left: 3px solid #C1272D; }
+  .toast.info { border-left: 3px solid var(--accent); }
+
+  /* ─── COMMUNITY SECTION ─── */
+  #community { background: var(--bg-alt); padding: 100px 60px; }
+  .community-layout { display: grid; grid-template-columns: 1fr 380px; gap: 64px; align-items: start; }
+
+  /* Post Form */
+  .post-form-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; box-shadow: 0 4px 24px rgba(11,31,58,0.06);
+    position: sticky; top: 130px;
+  }
+  .post-form-header { background: var(--navy); padding: 22px 28px; }
+  .post-form-title { font-family: 'Cormorant Garamond', serif; font-size: 22px; color: #fff; font-weight: 300; }
+  .post-form-sub { font-size: 12px; color: var(--blue-soft); margin-top: 4px; }
+  .post-form-body { padding: 24px 28px; display: flex; flex-direction: column; gap: 12px; }
+  .post-input {
+    width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text);
+    background: var(--bg); outline: none; transition: all 200ms;
+  }
+  .post-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45,125,210,0.1); background: var(--white); }
+  .post-textarea {
+    width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text);
+    background: var(--bg); outline: none; transition: all 200ms;
+    resize: vertical; min-height: 120px; line-height: 1.6;
+  }
+  .post-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45,125,210,0.1); background: var(--white); }
+  .post-meta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .post-select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text);
+    background: var(--bg); outline: none; transition: border-color 200ms;
+  }
+  .post-select:focus { border-color: var(--accent); }
+  .post-submit-btn {
+    width: 100%; background: var(--navy); color: #fff; padding: 13px;
+    border-radius: 8px; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 14px; font-weight: 500; transition: all 200ms; letter-spacing: 0.2px;
+  }
+  .post-submit-btn:hover { background: var(--navy-mid); }
+  .post-auth-gate { padding: 24px 28px; text-align: center; }
+  .post-auth-gate p { font-size: 14px; color: var(--text-sec); line-height: 1.7; margin-bottom: 16px; }
+  .rating-row { display: flex; gap: 4px; }
+  .star-btn {
+    background: none; border: none; cursor: pointer; font-size: 22px; padding: 2px;
+    color: var(--border); transition: color 150ms; line-height: 1;
+  }
+  .star-btn.lit { color: #f59e0b; }
+
+  /* Post Feed */
+  .feed-controls { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  .feed-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+  .feed-pill {
+    padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: 500;
+    border: 1px solid var(--border); color: var(--text-sec); background: var(--white);
+    cursor: pointer; transition: all 200ms; font-family: 'DM Sans', sans-serif;
+  }
+  .feed-pill.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .feed-sort { font-size: 12px; color: var(--text-sec); display: flex; align-items: center; gap: 8px; }
+  .feed-sort select { font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; background: var(--white); outline: none; }
+
+  /* Post Card */
+  .post-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
+    padding: 0; margin-bottom: 18px; transition: all 250ms ease; overflow: hidden;
+  }
+  .post-card:hover { box-shadow: 0 8px 32px rgba(11,31,58,0.09); border-color: var(--blue-soft); }
+  .post-card-header { padding: 20px 24px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .post-avatar {
+    width: 40px; height: 40px; border-radius: 50%; background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; color: #fff; flex-shrink: 0;
+  }
+  .post-author-info { flex: 1; min-width: 0; }
+  .post-author-name { font-size: 14px; font-weight: 600; color: var(--navy); }
+  .post-author-meta { font-size: 11px; color: var(--text-sec); margin-top: 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .post-country-tag {
+    display: inline-flex; align-items: center; gap: 4px; background: var(--bg-alt);
+    border-radius: 4px; padding: 2px 8px; font-size: 11px; color: var(--text-sec); font-weight: 500;
+  }
+  .post-type-tag {
+    display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600;
+    letter-spacing: 0.5px; text-transform: uppercase;
+  }
+  .tag-story    { background: #dbeafe; color: #1e40af; }
+  .tag-tip      { background: #d1fae5; color: #065f46; }
+  .tag-question { background: #fef3c7; color: #92400e; }
+  .tag-photo    { background: #ede9fe; color: #5b21b6; }
+  .post-stars { display: flex; gap: 2px; color: #f59e0b; font-size: 14px; }
+  .post-body { padding: 14px 24px 16px; }
+  .post-title { font-family: 'Cormorant Garamond', serif; font-size: 20px; color: var(--navy); font-weight: 400; line-height: 1.3; margin-bottom: 8px; }
+  .post-text { font-size: 14px; color: var(--text-sec); line-height: 1.75; }
+  .post-text.collapsed { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .post-read-more { background: none; border: none; color: var(--accent); font-size: 13px; cursor: pointer; padding: 0; font-family: 'DM Sans', sans-serif; margin-top: 4px; transition: color 200ms; }
+  .post-read-more:hover { color: var(--navy); }
+  .post-route-tag {
+    display: inline-flex; align-items: center; gap: 6px; background: var(--bg-alt);
+    border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px;
+    font-size: 12px; color: var(--text-sec); margin: 0 24px 16px; cursor: pointer;
+    transition: all 200ms;
+  }
+  .post-route-tag:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .post-footer { padding: 12px 24px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg); }
+  .post-actions { display: flex; gap: 4px; }
+  .action-btn {
+    display: flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 6px;
+    background: none; border: 1px solid transparent; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 12px; color: var(--text-sec); transition: all 150ms;
+  }
+  .action-btn:hover { background: var(--bg-alt); border-color: var(--border); }
+  .action-btn.liked { color: #C1272D; }
+  .action-btn.liked svg { fill: #C1272D; }
+  .post-date { font-size: 11px; color: var(--border); }
+
+  /* Comments */
+  .comments-section { background: var(--bg); border-top: 1px solid var(--border); padding: 16px 24px; display: none; }
+  .comments-section.open { display: block; }
+  .comment-item { display: flex; gap: 10px; margin-bottom: 14px; }
+  .comment-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--navy-light); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: #fff; flex-shrink: 0; margin-top: 2px; }
+  .comment-body { flex: 1; }
+  .comment-author { font-size: 12px; font-weight: 600; color: var(--navy); }
+  .comment-text { font-size: 13px; color: var(--text-sec); line-height: 1.6; margin-top: 2px; }
+  .comment-form { display: flex; gap: 8px; margin-top: 12px; }
+  .comment-input {
+    flex: 1; padding: 9px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text);
+    background: var(--white); outline: none; transition: border-color 200ms;
+  }
+  .comment-input:focus { border-color: var(--accent); }
+  .comment-submit { background: var(--accent); color: #fff; border: none; border-radius: 6px; padding: 9px 16px; cursor: pointer; font-size: 12px; font-weight: 500; font-family: 'DM Sans', sans-serif; transition: background 200ms; white-space: nowrap; }
+  .comment-submit:hover { background: #256bb5; }
+
+  /* Feed empty state */
+  .feed-empty { text-align: center; padding: 60px 24px; color: var(--text-sec); }
+  .feed-empty-icon { width: 48px; height: 48px; margin: 0 auto 16px; opacity: 0.3; }
+  .feed-empty h3 { font-family: 'Cormorant Garamond', serif; font-size: 24px; color: var(--navy); margin-bottom: 8px; }
+  .feed-empty p { font-size: 14px; line-height: 1.7; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 1100px) {
+    .routes-grid { grid-template-columns: repeat(2, 1fr); }
+    #intro { padding: 80px 40px; gap: 48px; }
+  }
+  @media (max-width: 900px) {
+    nav { padding: 0 24px; }
+    .nav-links { display: none; }
+    #intro { grid-template-columns: 1fr; }
+    .map-layout { flex-direction: column; }
+    #sidebar { width: 100%; height: auto; position: static; }
+    #leaflet-map { height: 60vh; }
+    #stats { grid-template-columns: repeat(2, 1fr); }
+    .stat-item:nth-child(2) { border-right: none; }
+    .guide-grid { grid-template-columns: 1fr; gap: 40px; }
+    .guide-sticky { position: static; }
+    footer { padding: 60px 32px 40px; }
+    .footer-top { flex-direction: column; gap: 48px; }
+    .routes-grid { grid-template-columns: 1fr; }
+    #routes, #guide { padding: 80px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- AUTH MODAL -->
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeAuth()">&times;</button>
+    <div class="modal-header">
+      <div class="modal-title">Welcome to RailMap EU</div>
+      <div class="modal-sub">Sign in to save routes, track your journey and share with friends.</div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-tabs">
+        <button class="modal-tab active" onclick="switchTab('login')">Sign In</button>
+        <button class="modal-tab" onclick="switchTab('register')">Create Account</button>
+      </div>
+      <div class="auth-error" id="auth-error"></div>
+
+      <!-- LOGIN -->
+      <div class="modal-tab-content active" id="tab-login">
+        <input class="auth-input" id="login-email" type="email" placeholder="Email address" />
+        <input class="auth-input" id="login-pass" type="password" placeholder="Password" />
+        <button class="auth-btn" onclick="handleLogin()">Sign In</button>
+        <div class="auth-divider"><span>or continue with</span></div>
+        <button class="google-btn" onclick="handleGoogleLogin()">
+          <svg class="google-icon" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+          Continue with Google
+        </button>
+      </div>
+
+      <!-- REGISTER -->
+      <div class="modal-tab-content" id="tab-register">
+        <input class="auth-input" id="reg-name" type="text" placeholder="Your name" />
+        <input class="auth-input" id="reg-email" type="email" placeholder="Email address" />
+        <input class="auth-input" id="reg-pass" type="password" placeholder="Password (min. 6 characters)" />
+        <button class="auth-btn" onclick="handleRegister()">Create Account</button>
+        <div class="auth-divider"><span>or continue with</span></div>
+        <button class="google-btn" onclick="handleGoogleLogin()">
+          <svg class="google-icon" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+          Continue with Google
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="modal-overlay" id="share-modal">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeShare()">&times;</button>
+    <div class="modal-header">
+      <div class="modal-title">Share Your Route</div>
+      <div class="modal-sub">Send this link to your travel companions.</div>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:14px;color:var(--text-sec);margin-bottom:8px">Route link:</div>
+      <div class="share-link-box">
+        <input class="share-link-input" id="share-link-input" readonly />
+        <button class="copy-btn" id="copy-btn" onclick="copyShareLink()">Copy</button>
+      </div>
+      <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border)">
+        <div style="font-size:11px;color:var(--text-sec);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px">Share via</div>
+        <div style="display:flex;gap:10px">
+          <button onclick="shareWhatsApp()" style="flex:1;padding:10px;background:#25D366;color:#fff;border:none;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer">WhatsApp</button>
+          <button onclick="shareEmail()" style="flex:1;padding:10px;background:var(--navy);color:#fff;border:none;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer">Email</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- NAV -->
+<nav id="navbar">
+  <div class="nav-logo">Rail<span>Map</span> EU</div>
+  <ul class="nav-links">
+    <li><a href="#map-section">Map</a></li>
+    <li><a href="#routes">Routes</a></li>
+    <li><a href="#guide">Guide</a></li>
+    <li><a href="#community">Community</a></li>
+  </ul>
+  <div class="nav-auth-wrap">
+    <!-- Logged out -->
+    <div id="nav-loggedout">
+      <a href="#" class="nav-cta" onclick="openAuth();return false;">Sign In</a>
+    </div>
+    <!-- Logged in -->
+    <div id="nav-loggedin" style="display:none;position:relative">
+      <div class="user-avatar" id="user-avatar-btn" onclick="toggleUserMenu()">?</div>
+      <div class="user-dropdown" id="user-dropdown">
+        <div class="user-dropdown-header">
+          <div class="user-dropdown-name" id="dd-name"></div>
+          <div class="user-dropdown-email" id="dd-email"></div>
+        </div>
+        <button class="user-dropdown-item" onclick="scrollToSaved();closeUserMenu()">My Saved Routes</button>
+        <button class="user-dropdown-item" onclick="scrollToDiary();closeUserMenu()">Trip Diary</button>
+        <button class="user-dropdown-item" onclick="document.getElementById('community').scrollIntoView({behavior:'smooth'});closeUserMenu()">Community</button>
+        <button class="user-dropdown-item danger" onclick="handleLogout()">Sign Out</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-content">
+    <p class="hero-eyebrow">Discover EU &mdash; Interrail Europe</p>
+    <h1 class="hero-title">Discover <em>Europe</em><br>by Rail</h1>
+    <p class="hero-sub">Plan your Interrail journey across 33 countries. Every route, every city, every night train &mdash; all in one place.</p>
+    <div class="hero-btns">
+      <a href="#map-section" class="btn-primary">Explore the Map</a>
+      <a href="#routes" class="btn-secondary">View Curated Routes</a>
+    </div>
+  </div>
+  <div class="scroll-indicator">
+    <span>scroll</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div id="stats">
+  <div class="stat-item"><span class="stat-num" data-target="33">0</span><span class="stat-label">Countries</span></div>
+  <div class="stat-item"><span class="stat-num" data-target="62">0</span><span class="stat-label">Cities Mapped</span></div>
+  <div class="stat-item"><span class="stat-num" data-target="42">0</span><span class="stat-label">Rail Lines</span></div>
+  <div class="stat-item"><span class="stat-num" data-target="8">0</span><span class="stat-label">Curated Routes</span></div>
+</div>
+
+<!-- INTRO -->
+<section id="intro">
+  <div>
+    <h2 class="intro-title">Your journey<br>starts with a plan.</h2>
+    <p class="intro-text">The Interrail Global Pass gives you the freedom to travel across Europe by rail &mdash; and with the Discover EU programme, young Europeans aged 18 can apply for a free pass. This tool helps you visualise every possible route, explore cities along the way, and plan your trip with confidence.</p>
+  </div>
+  <div class="feature-cards">
+    <div class="feature-card">
+      <h4>Interactive Rail Map</h4>
+      <p>Every major train line across Europe, drawn to scale. High speed, regional, and night trains &mdash; filterable and explorable.</p>
+    </div>
+    <div class="feature-card">
+      <h4>Route Planner</h4>
+      <p>Type your origin and destination and get a curated list of cities and connections to build your itinerary.</p>
+    </div>
+    <div class="feature-card">
+      <h4>Budget Calculator</h4>
+      <p>Estimate your total trip cost based on duration, countries, and accommodation preferences before you book a thing.</p>
+    </div>
+  </div>
+</section>
+
+<!-- MAP SECTION -->
+<section id="map-section">
+  <div class="map-topbar">
+    <span class="map-topbar-title">Interactive Rail Map</span>
+    <div class="filter-pills">
+      <button class="pill active" data-filter="hs">High Speed</button>
+      <button class="pill active" data-filter="nt">Night Trains</button>
+      <button class="pill active" data-filter="reg">Regional</button>
+      <button class="pill active" data-filter="cities">Cities</button>
+      <button class="pill active" data-filter="flags">Country Flags</button>
+    </div>
+  </div>
+  <div class="map-layout">
+    <div id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">Rail<span>Map</span> EU</div>
+      </div>
+
+      <div class="sidebar-section">
+        <span class="sidebar-section-label">Route Planner</span>
+        <input class="sidebar-input" id="origin" placeholder="Origin city (e.g. Lisbon)" />
+        <input class="sidebar-input" id="dest" placeholder="Destination (e.g. Prague)" />
+        <button class="sidebar-btn" onclick="planRoute()">Plan Route</button>
+        <div class="route-result" id="route-result"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <span class="sidebar-section-label">Budget Calculator</span>
+        <div class="budget-grid">
+          <input class="sidebar-input" id="days" type="number" min="1" placeholder="Days" style="margin-bottom:0"/>
+          <select class="budget-select" id="accom">
+            <option value="shared">Shared hostel</option>
+            <option value="private">Private hostel</option>
+            <option value="airbnb">Airbnb</option>
+          </select>
+        </div>
+        <select class="budget-select" id="region" style="width:100%;margin-bottom:10px">
+          <option value="west">Western Europe</option>
+          <option value="central">Central Europe</option>
+          <option value="east">Eastern Europe</option>
+          <option value="north">Northern Europe</option>
+          <option value="balkan">Balkans</option>
+        </select>
+        <button class="sidebar-btn" onclick="calcBudget()">Calculate</button>
+        <div class="budget-result" id="budget-result"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <span class="sidebar-section-label">Pre-departure Checklist</span>
+        <div id="checklist"></div>
+      </div>
+
+      <!-- SAVED ROUTES -->
+      <div class="sidebar-section" id="saved-routes-section">
+        <span class="sidebar-section-label">Saved Routes</span>
+        <div id="saved-routes-list" class="saved-routes-panel"></div>
+        <div id="save-current-wrap" style="display:none">
+          <button class="save-route-btn" id="save-current-btn" onclick="saveCurrentRoute()">Save Current Route</button>
+        </div>
+        <div id="saved-login-prompt" style="text-align:center;padding:4px 0">
+          <div style="font-size:12px;color:var(--text-sec);margin-bottom:10px;line-height:1.6">Sign in to save and access your routes from any device.</div>
+          <button class="sidebar-btn" onclick="openAuth()">Sign In to Save Routes</button>
+        </div>
+      </div>
+
+      <!-- TRIP DIARY -->
+      <div class="sidebar-section" id="diary-section">
+        <span class="sidebar-section-label">Trip Diary</span>
+        <div id="diary-login-prompt" style="text-align:center;padding:4px 0">
+          <div style="font-size:12px;color:var(--text-sec);margin-bottom:10px;line-height:1.6">Sign in to keep a diary of your adventures.</div>
+          <button class="sidebar-btn" onclick="openAuth()">Sign In</button>
+        </div>
+        <div id="diary-content" style="display:none">
+          <div id="diary-entries"></div>
+          <div class="diary-form" style="margin-top:12px">
+            <input class="sidebar-input" id="diary-city" placeholder="City visited" style="margin-bottom:0"/>
+            <textarea class="diary-textarea" id="diary-note" placeholder="Write about your experience..."></textarea>
+            <button class="sidebar-btn" onclick="addDiaryEntry()">Add Entry</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WEATHER -->
+      <div class="sidebar-section">
+        <span class="sidebar-section-label">Travel Weather Guide</span>
+        <select class="budget-select" id="weather-city-select" style="width:100%;margin-bottom:10px" onchange="updateWeather()">
+          <option value="">Select a city...</option>
+        </select>
+        <div id="weather-display"></div>
+      </div>
+
+    </div>
+
+    <div style="position:relative;flex:1">
+      <div id="leaflet-map"></div>
+      <div class="map-legend">
+        <span class="legend-title">Rail Lines</span>
+        <div class="legend-item"><div class="legend-line hs"></div>High Speed</div>
+        <div class="legend-item"><div class="legend-line nt"></div>Night Train</div>
+        <div class="legend-item"><div class="legend-line reg"></div>Regional / IC</div>
+        <div style="margin-top:10px; border-top:1px solid var(--border); padding-top:10px">
+          <span class="legend-title">Cities</span>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--navy)"></div>Capital</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>City</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ROUTES -->
+<section id="routes">
+  <div class="section-header">
+    <span class="section-eyebrow">Curated Itineraries</span>
+    <h2 class="section-title">Popular Rail Routes</h2>
+  </div>
+  <div class="routes-grid" id="routes-grid"></div>
+</section>
+
+<!-- GUIDE -->
+<section id="guide">
+  <div class="guide-grid">
+    <div class="guide-sticky">
+      <span class="section-eyebrow">Knowledge Base</span>
+      <h2 class="section-title">Interrail<br>Guide</h2>
+      <p class="guide-intro">Everything you need to know before boarding your first train &mdash; from choosing the right pass to surviving night trains and hostels.</p>
+    </div>
+    <div id="accordion"></div>
+  </div>
+</section>
+
+<!-- COMMUNITY -->
+<section id="community">
+  <div class="section-header" style="margin-bottom:48px">
+    <span class="section-eyebrow">Traveler Community</span>
+    <h2 class="section-title">Stories from the Rail</h2>
+    <p style="font-size:16px;color:var(--text-sec);margin-top:16px;max-width:520px;line-height:1.8">Real experiences from real travelers. Share your Interrail story, ask for advice, or leave a tip for those who come after you.</p>
+  </div>
+
+  <div class="community-layout">
+    <!-- FEED -->
+    <div>
+      <div class="feed-controls">
+        <div class="feed-filters">
+          <button class="feed-pill active" data-cat="all" onclick="filterFeed('all',this)">All</button>
+          <button class="feed-pill" data-cat="story" onclick="filterFeed('story',this)">Stories</button>
+          <button class="feed-pill" data-cat="tip" onclick="filterFeed('tip',this)">Tips</button>
+          <button class="feed-pill" data-cat="question" onclick="filterFeed('question',this)">Questions</button>
+          <button class="feed-pill" data-cat="photo" onclick="filterFeed('photo',this)">Photo Posts</button>
+        </div>
+        <div class="feed-sort">
+          Sort by
+          <select id="feed-sort-sel" onchange="sortAndRenderFeed()">
+            <option value="new">Newest</option>
+            <option value="likes">Most Liked</option>
+            <option value="comments">Most Discussed</option>
+          </select>
+        </div>
+      </div>
+      <div id="post-feed"></div>
+    </div>
+
+    <!-- FORM -->
+    <div>
+      <div class="post-form-card">
+        <div class="post-form-header">
+          <div class="post-form-title">Share Your Experience</div>
+          <div class="post-form-sub">Your story might be exactly what someone needs to read.</div>
+        </div>
+        <div id="post-form-gate" class="post-auth-gate">
+          <p>Sign in to share your Interrail experiences with the community.</p>
+          <button class="post-submit-btn" onclick="openAuth()">Sign In to Post</button>
+        </div>
+        <div id="post-form-body" class="post-form-body" style="display:none">
+          <input class="post-input" id="post-title" placeholder="Give your post a title..." maxlength="100" />
+          <div class="post-meta-row">
+            <select class="post-select" id="post-type">
+              <option value="story">Story</option>
+              <option value="tip">Travel Tip</option>
+              <option value="question">Question</option>
+              <option value="photo">Photo Post</option>
+            </select>
+            <input class="post-input" id="post-city" placeholder="City / Country" style="margin-bottom:0" />
+          </div>
+          <input class="post-input" id="post-route" placeholder="Route (e.g. Lisbon → Prague)" />
+          <div>
+            <div style="font-size:11px;color:var(--text-sec);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px">Your rating</div>
+            <div class="rating-row" id="star-rating">
+              <button class="star-btn" data-val="1" onclick="setRating(1)">&#9733;</button>
+              <button class="star-btn" data-val="2" onclick="setRating(2)">&#9733;</button>
+              <button class="star-btn" data-val="3" onclick="setRating(3)">&#9733;</button>
+              <button class="star-btn" data-val="4" onclick="setRating(4)">&#9733;</button>
+              <button class="star-btn" data-val="5" onclick="setRating(5)">&#9733;</button>
+            </div>
+          </div>
+          <textarea class="post-textarea" id="post-body" placeholder="Write your story, tip or question... Be as detailed as you like. Your experience could inspire someone's next adventure."></textarea>
+          <button class="post-submit-btn" onclick="submitPost()">Publish Post</button>
+        </div>
+      </div>
+
+      <!-- Community stats card -->
+      <div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:24px 28px;margin-top:16px">
+        <div style="font-size:10px;color:var(--text-sec);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px">Community Stats</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div><span style="font-family:'Cormorant Garamond',serif;font-size:32px;color:var(--navy)" id="stat-posts">0</span><div style="font-size:11px;color:var(--text-sec);letter-spacing:1.5px;text-transform:uppercase;margin-top:2px">Posts</div></div>
+          <div><span style="font-family:'Cormorant Garamond',serif;font-size:32px;color:var(--navy)" id="stat-countries-rep">0</span><div style="font-size:11px;color:var(--text-sec);letter-spacing:1.5px;text-transform:uppercase;margin-top:2px">Countries</div></div>
+          <div><span style="font-family:'Cormorant Garamond',serif;font-size:32px;color:var(--navy)" id="stat-likes">0</span><div style="font-size:11px;color:var(--text-sec);letter-spacing:1.5px;text-transform:uppercase;margin-top:2px">Likes</div></div>
+          <div><span style="font-family:'Cormorant Garamond',serif;font-size:32px;color:var(--navy)" id="stat-comments-ct">0</span><div style="font-size:11px;color:var(--text-sec);letter-spacing:1.5px;text-transform:uppercase;margin-top:2px">Comments</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-top">
+    <div>
+      <div class="footer-logo">Rail<span>Map</span> EU</div>
+      <p class="footer-tagline">Built for young Portuguese travelers exploring Europe with Discover EU and Interrail. Every line, every city, every adventure.</p>
+    </div>
+    <div class="footer-links">
+      <div class="footer-col">
+        <h5>Navigate</h5>
+        <a href="#map-section">Interactive Map</a>
+        <a href="#routes">Curated Routes</a>
+        <a href="#guide">Interrail Guide</a>
+        <a href="#community">Community</a>
+      </div>
+      <div class="footer-col">
+        <h5>Resources</h5>
+        <a href="https://www.interrail.eu" target="_blank">Interrail.eu</a>
+        <a href="https://www.discover.eu" target="_blank">Discover EU</a>
+        <a href="https://www.railplanner.eu" target="_blank">Rail Planner App</a>
+      </div>
+    </div>
+  </div>
+  <hr class="footer-divider">
+  <div class="footer-bottom">
+    <span class="footer-copy">&copy; 2025 RailMap EU &mdash; Built for explorers.</span>
+    <span class="footer-copy">Data is indicative. Always verify with official sources.</span>
+  </div>
+</footer>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+
+const CITIES = {
+  "Lisbon":       {lat:38.716,lng:-9.139,capital:true,country:"Portugal",hostel:18,dish:"Pastel de Nata (~€1.20)",see:"Alfama & Belem Tower",season:"Apr–Oct",tip:"Take the train from Santa Apolónia for international routes. Book the Lusitânia night train early."},
+  "Porto":        {lat:41.149,lng:-8.611,capital:false,country:"Portugal",hostel:16,dish:"Francesinha (~€14)",see:"Ribeira & Wine Cellars",season:"May–Sep",tip:"Campanhã station for long distance. Sao Bento for beautiful azulejos."},
+  "Coimbra":      {lat:40.209,lng:-8.419,capital:false,country:"Portugal",hostel:14,dish:"Leitão Assado (~€12)",see:"University & Library",season:"Apr–Jun",tip:"Small stop on Porto–Lisbon line. Worth 1–2 nights."},
+  "Aveiro":       {lat:40.641,lng:-8.654,capital:false,country:"Portugal",hostel:13,dish:"Ovos Moles (~€3)",see:"Moliceiros Canals",season:"Apr–Sep",tip:"30 min from Porto. Easy day trip."},
+  "Faro":         {lat:37.019,lng:-7.930,capital:false,country:"Portugal",hostel:15,dish:"Cataplana de Marisco (~€18)",see:"Ria Formosa & Old Town",season:"Jun–Sep",tip:"Southern terminus. Stunning beaches nearby."},
+  "Madrid":       {lat:40.416,lng:-3.703,capital:true,country:"Spain",hostel:20,dish:"Bocadillo de Calamares (~€4)",see:"Prado Museum & Retiro Park",season:"Mar–May, Sep–Nov",tip:"Atocha for AVE and south; Chamartín for north and international."},
+  "Barcelona":    {lat:41.387,lng:2.169,capital:false,country:"Spain",hostel:22,dish:"Pa amb tomàquet + Tapas (~€10)",see:"Sagrada Família & Gothic Quarter",season:"Apr–Jun, Sep–Oct",tip:"Sants station for AVE and international. Reservation mandatory on AVE."},
+  "Valencia":     {lat:39.469,lng:-0.376,capital:false,country:"Spain",hostel:18,dish:"Paella Valenciana (~€14)",see:"City of Arts & Sciences",season:"Mar–May",tip:"Connected to both Madrid and Barcelona by AVE."},
+  "Seville":      {lat:37.382,lng:-5.975,capital:false,country:"Spain",hostel:17,dish:"Gazpacho + Salmorejo (~€8)",see:"Alcázar & Cathedral",season:"Mar–May, Oct",tip:"End of the Madrid–Seville AVE. Book ahead in Easter week."},
+  "Zaragoza":     {lat:41.649,lng:-0.889,capital:false,country:"Spain",hostel:15,dish:"Ternasco (~€12)",see:"Basílica del Pilar",season:"Apr–Jun",tip:"Key stop on Madrid–Barcelona AVE."},
+  "Paris":        {lat:48.856,lng:2.352,capital:true,country:"France",hostel:35,dish:"Croque-Monsieur (~€10)",see:"Eiffel Tower & Louvre",season:"Apr–Jun, Sep–Oct",tip:"Multiple terminals. Gare de Lyon for south; Gare du Nord for Eurostar, Thalys and north."},
+  "Lyon":         {lat:45.763,lng:4.834,capital:false,country:"France",hostel:24,dish:"Quenelles (~€15)",see:"Vieux-Lyon & Basilique",season:"May–Sep",tip:"Part-Dieu station. Excellent food city. 2h from Paris by TGV."},
+  "Marseille":    {lat:43.296,lng:5.369,capital:false,country:"France",hostel:22,dish:"Bouillabaisse (~€25)",see:"Vieux-Port & Calanques",season:"Jun–Sep",tip:"St-Charles station. 3h from Paris by TGV."},
+  "Bordeaux":     {lat:44.837,lng:-0.579,capital:false,country:"France",hostel:23,dish:"Entrecôte Bordelaise (~€20)",see:"Place de la Bourse",season:"Jun–Sep",tip:"2h from Paris by TGV. Wine country all around."},
+  "Strasbourg":   {lat:48.573,lng:7.752,capital:false,country:"France",hostel:22,dish:"Tarte Flambée (~€12)",see:"Cathedral & Petite France",season:"May–Sep, Dec (Xmas market)",tip:"Gateway between France and Germany. Beautiful Alsatian city."},
+  "Avignon":      {lat:43.949,lng:4.806,capital:false,country:"France",hostel:20,dish:"Daube Provençale (~€16)",see:"Palais des Papes & Pont",season:"Jun–Aug",tip:"TGV stop en route Paris–Marseille."},
+  "Brussels":     {lat:50.850,lng:4.352,capital:true,country:"Belgium",hostel:22,dish:"Moules-Frites (~€18)",see:"Grand Place & Atomium",season:"May–Sep",tip:"Midi/Zuid for Thalys and Eurostar. Central for city centre."},
+  "Amsterdam":    {lat:52.374,lng:4.898,capital:true,country:"Netherlands",hostel:32,dish:"Stroopwafel + Herring (~€5)",see:"Rijksmuseum & Canals",season:"Apr–May (tulips), Jun–Aug",tip:"Centraal for all lines. Book Thalys to Paris in advance."},
+  "Rotterdam":    {lat:51.924,lng:4.477,capital:false,country:"Netherlands",hostel:25,dish:"Kibbeling (~€8)",see:"Cube Houses & Markthal",season:"May–Sep",tip:"Architectural highlight. 25 min from Amsterdam."},
+  "Cologne":      {lat:50.937,lng:6.960,capital:false,country:"Germany",hostel:22,dish:"Rheinischer Sauerbraten (~€14)",see:"Dom Cathedral & Rhine",season:"May–Sep",tip:"ICE hub. Great for day trips from Amsterdam or Frankfurt."},
+  "Frankfurt":    {lat:50.110,lng:8.682,capital:false,country:"Germany",hostel:24,dish:"Frankfurter Grüne Soße (~€12)",see:"Römerberg & Stadel Museum",season:"Apr–Oct",tip:"Main (Hbf) is the biggest rail hub in Germany. Airport also has trains."},
+  "Berlin":       {lat:52.520,lng:13.405,capital:true,country:"Germany",hostel:20,dish:"Currywurst (~€4)",see:"Brandenburg Gate & Mauer",season:"May–Sep",tip:"Multiple stations. Hbf is main hub. Book night trains to Vienna/Zurich."},
+  "Hamburg":      {lat:53.551,lng:9.993,capital:false,country:"Germany",hostel:22,dish:"Fischbrötchen (~€5)",see:"Speicherstadt & Harbour",season:"May–Aug",tip:"Hub for Scandinavian trains. 1.5h from Berlin by ICE."},
+  "Munich":       {lat:48.137,lng:11.575,capital:false,country:"Germany",hostel:26,dish:"Weisswurst + Brezel (~€9)",see:"Englischer Garten & Marienplatz",season:"Sep–Oct (Oktoberfest), Jun–Aug",tip:"Night trains to Rome, Venice, Vienna. Reservation required."},
+  "Nuremberg":    {lat:49.452,lng:11.077,capital:false,country:"Germany",hostel:20,dish:"Nürnberger Bratwurst (~€8)",see:"Altstadt & Imperial Castle",season:"May–Sep, Dec",tip:"Stop on Berlin–Munich ICE."},
+  "Dresden":      {lat:51.050,lng:13.738,capital:false,country:"Germany",hostel:18,dish:"Dresdner Stollen (~€4)",see:"Frauenkirche & Zwinger",season:"May–Sep",tip:"Beautiful baroque city. 2h from Berlin, 2.5h from Prague."},
+  "Prague":       {lat:50.075,lng:14.437,capital:true,country:"Czechia",hostel:16,dish:"Svíčková (~€10)",see:"Old Town Square & Charles Bridge",season:"Apr–Jun, Sep–Oct",tip:"Hlavní nádraží is the main station. Night train to Vienna and Berlin."},
+  "Brno":         {lat:49.196,lng:16.607,capital:false,country:"Czechia",hostel:12,dish:"Smažený sýr (~€6)",see:"Špilberk Castle",season:"May–Sep",tip:"2h from Prague, 1.5h from Vienna. Underrated city."},
+  "Vienna":       {lat:48.208,lng:16.373,capital:true,country:"Austria",hostel:22,dish:"Wiener Schnitzel (~€15)",see:"Schönbrunn & Belvedere",season:"Apr–Jun, Sep–Oct",tip:"Hauptbahnhof is the main hub. Nightjet hub for Venice, Rome, Hamburg."},
+  "Salzburg":     {lat:47.809,lng:13.055,capital:false,country:"Austria",hostel:24,dish:"Mozartkugeln (~€3)",see:"Fortress & Old Town",season:"Jun–Sep",tip:"90 min from Vienna by rail. Great alpine scenery."},
+  "Innsbruck":    {lat:47.268,lng:11.393,capital:false,country:"Austria",hostel:22,dish:"Tiroler Gröstl (~€12)",see:"Golden Roof & Alps",season:"Jun–Sep (hiking), Dec–Mar (ski)",tip:"Key stop on Munich–Venice night train."},
+  "Zurich":       {lat:47.376,lng:8.541,capital:false,country:"Switzerland",hostel:42,dish:"Raclette (~€20)",see:"Old Town & Lake",season:"Jun–Sep",tip:"Switzerland has surcharges on Interrail. Buy Pass + reservation. Most scenic trains in Europe."},
+  "Bern":         {lat:46.948,lng:7.447,capital:true,country:"Switzerland",hostel:38,dish:"Bernese Platter (~€22)",see:"Old Town Arcades & Clock Tower",season:"Jun–Sep",tip:"Federal capital. Well connected to Geneva and Zurich."},
+  "Geneva":       {lat:46.204,lng:6.143,capital:false,country:"Switzerland",hostel:45,dish:"Fondue Savoyarde (~€25)",see:"Jet d'Eau & Old Town",season:"Jun–Sep",tip:"Gateway to French Alps. TGV to Paris, 3h."},
+  "Basel":        {lat:47.557,lng:7.591,capital:false,country:"Switzerland",hostel:38,dish:"Basler Läckerli (~€4)",see:"Art Museum & Rhine",season:"May–Sep",tip:"Tri-border point: Switzerland, France, Germany. 3 train stations."},
+  "Milan":        {lat:45.465,lng:9.186,capital:false,country:"Italy",hostel:25,dish:"Risotto alla Milanese (~€16)",see:"Duomo & Navigli",season:"Apr–Jun, Sep–Oct",tip:"Centrale for Frecciarossa. Garibaldi for night trains to Germany."},
+  "Venice":       {lat:45.440,lng:12.332,capital:false,country:"Italy",hostel:28,dish:"Sarde in saor (~€14)",see:"Grand Canal & Doge's Palace",season:"Nov–Mar (avoid crowds)",tip:"Santa Lucia station is on the island. Transfer from Mestre if needed."},
+  "Florence":     {lat:43.769,lng:11.255,capital:false,country:"Italy",hostel:24,dish:"Bistecca Fiorentina (~€30)",see:"Uffizi & Duomo",season:"Apr–Jun",tip:"Santa Maria Novella. Central Tuscany hub."},
+  "Bologna":      {lat:44.494,lng:11.343,capital:false,country:"Italy",hostel:20,dish:"Tagliatelle al Ragù (~€12)",see:"Two Towers & Piazzas",season:"Apr–Oct",tip:"Italy's most important rail junction. Frecciarossa hub."},
+  "Rome":         {lat:41.902,lng:12.496,capital:true,country:"Italy",hostel:22,dish:"Cacio e Pepe (~€12)",see:"Colosseum & Vatican",season:"Apr–May, Sep–Oct",tip:"Termini for everything. Book Frecciarossa to Milan in advance."},
+  "Naples":       {lat:40.851,lng:14.268,capital:false,country:"Italy",hostel:18,dish:"Pizza Margherita (~€6)",see:"Spaccanapoli & Pompeii",season:"Apr–Jun, Sep–Oct",tip:"2h from Rome. Also ferry to Sicily and Sardinia."},
+  "Budapest":     {lat:47.497,lng:19.040,capital:true,country:"Hungary",hostel:14,dish:"Goulash (~€10)",see:"Parliament & Thermal Baths",season:"Apr–Jun, Sep–Oct",tip:"Keleti for international. Great ruin bars. Very budget-friendly."},
+  "Zagreb":       {lat:45.815,lng:15.981,capital:true,country:"Croatia",hostel:15,dish:"Štrukli (~€8)",see:"Upper Town & Ban Jelačić Square",season:"May–Sep",tip:"Efficient small capital. Gateway to Balkans or coast."},
+  "Ljubljana":    {lat:46.056,lng:14.505,capital:true,country:"Slovenia",hostel:20,dish:"Potica (~€4)",see:"Castle & Triple Bridge",season:"May–Sep",tip:"Tiny, walkable, beautiful. 2.5h from Vienna by train."},
+  "Sarajevo":     {lat:43.848,lng:18.356,capital:true,country:"Bosnia",hostel:12,dish:"Cevapi (~€5)",see:"Baščaršija & War Tunnel Museum",season:"May–Sep",tip:"Limited rail connections. Bus from Mostar or Split is common."},
+  "Belgrade":     {lat:44.787,lng:20.457,capital:true,country:"Serbia",hostel:10,dish:"Pljeskavica (~€5)",see:"Kalemegdan Fortress & Skadarlija",season:"Apr–Oct",tip:"Central station is old but functional. Night train to Bar (Montenegro)."},
+  "Sofia":        {lat:42.697,lng:23.321,capital:true,country:"Bulgaria",hostel:10,dish:"Banitsa (~€2)",see:"Alexander Nevski Cathedral",season:"May–Sep",tip:"Night train to Istanbul. Very affordable. Rail slower here — plan time."},
+  "Thessaloniki": {lat:40.629,lng:22.960,capital:false,country:"Greece",hostel:16,dish:"Gyros Thessaloniki (~€3)",see:"White Tower & Byzantine Walls",season:"Apr–Jun, Sep–Oct",tip:"Northern Greek hub. Train from Belgrade or Sofia."},
+  "Athens":       {lat:37.983,lng:23.727,capital:true,country:"Greece",hostel:18,dish:"Souvlaki (~€3)",see:"Acropolis & Plaka",season:"Apr–Jun, Sep–Oct",tip:"Larissa station. Also ferry hub for islands and Italy."},
+  "Krakow":       {lat:50.064,lng:19.944,capital:false,country:"Poland",hostel:12,dish:"Pierogi (~€7)",see:"Wawel Castle & Old Town",season:"May–Sep",tip:"2.5h from Warsaw. Day trip to Auschwitz-Birkenau is important."},
+  "Warsaw":       {lat:52.237,lng:21.017,capital:true,country:"Poland",hostel:13,dish:"Żurek (~€6)",see:"Old Town & POLIN Museum",season:"May–Sep",tip:"Centralna station. Night train to Berlin or Vienna."},
+  "Gdansk":       {lat:54.352,lng:18.648,capital:false,country:"Poland",hostel:14,dish:"Pierogi Ruskie (~€7)",see:"Long Market & Westerplatte",season:"Jun–Aug",tip:"Beautiful Baltic port city. 3h from Warsaw by express."},
+  "Bucharest":    {lat:44.426,lng:26.102,capital:true,country:"Romania",hostel:10,dish:"Sarmale (~€8)",see:"Palace of Parliament & Old Town",season:"Apr–Sep",tip:"Gara de Nord. Night train to Budapest or Sofia."},
+  "Cluj-Napoca":  {lat:46.769,lng:23.589,capital:false,country:"Romania",hostel:10,dish:"Kürtöskalács (~€3)",see:"Central Park & Botanical Garden",season:"May–Sep",tip:"5h from Bucharest. Gateway to Transylvania."},
+  "Copenhagen":   {lat:55.676,lng:12.568,capital:true,country:"Denmark",hostel:35,dish:"Smørrebrød (~€14)",see:"Nyhavn & Tivoli Gardens",season:"Jun–Aug",tip:"Central station. Train/bridge to Malmö (Sweden) in 35 min."},
+  "Malmo":        {lat:55.604,lng:13.003,capital:false,country:"Sweden",hostel:28,dish:"Gravlax (~€16)",see:"Turning Torso & Old Town",season:"Jun–Aug",tip:"35 min from Copenhagen via Øresund Bridge."},
+  "Stockholm":    {lat:59.332,lng:18.064,capital:true,country:"Sweden",hostel:32,dish:"Meatballs + lingonberry (~€12)",see:"Gamla Stan & Vasa Museum",season:"Jun–Aug",tip:"Central station. Night train to Hamburg or Oslo."},
+  "Gothenburg":   {lat:57.707,lng:11.967,capital:false,country:"Sweden",hostel:28,dish:"Räkmacka (~€14)",see:"Liseberg & Archipelago",season:"Jun–Aug",tip:"3h from Stockholm, halfway to Oslo."},
+  "Oslo":         {lat:59.913,lng:10.752,capital:true,country:"Norway",hostel:40,dish:"Salmon + Brunost (~€18)",see:"Viking Ship Museum & Fjords",season:"Jun–Aug",tip:"Sentralstasjon. The Bergen railway is the most scenic train in Europe."},
+  "Bergen":       {lat:60.391,lng:5.322,capital:false,country:"Norway",hostel:38,dish:"Fish Soup (~€16)",see:"Bryggen Wharf & Fløibanen",season:"Jun–Aug",tip:"End of the Bergen Line — one of the world's most scenic rail journeys."},
+  "Helsinki":     {lat:60.169,lng:24.938,capital:true,country:"Finland",hostel:30,dish:"Salmon Soup (~€14)",see:"Helsinki Cathedral & Market Square",season:"Jun–Aug",tip:"Ferry to Tallinn (2.5h). Ferry to Stockholm overnight."},
+  "Tallinn":      {lat:59.437,lng:24.753,capital:true,country:"Estonia",hostel:16,dish:"Verivorst (~€8)",see:"Old Town (UNESCO) & Toompea",season:"Jun–Aug",tip:"No direct train from Warsaw. Ferry from Helsinki is the main access."},
+  "Riga":         {lat:56.946,lng:24.105,capital:true,country:"Latvia",hostel:14,dish:"Rye bread + Smoked fish (~€6)",see:"Art Nouveau District & Old Town",season:"Jun–Aug",tip:"Bus between Baltic capitals is often faster than rail."},
+  "Vilnius":      {lat:54.687,lng:25.279,capital:true,country:"Lithuania",hostel:13,dish:"Cepelinai (~€8)",see:"Gediminas Tower & Old Town",season:"May–Sep",tip:"Southernmost Baltic capital. Train to Warsaw (9h) exists."},
+  "Split":        {lat:43.508,lng:16.440,capital:false,country:"Croatia",hostel:18,dish:"Peka (~€16)",see:"Diocletian's Palace & Beaches",season:"Jun–Sep",tip:"Limited rail in Croatia. Bus or catamaran ferry to Dubrovnik."},
+  "Dubrovnik":    {lat:42.650,lng:18.094,capital:false,country:"Croatia",hostel:25,dish:"Black Risotto (~€16)",see:"Old Town Walls & Adriatic",season:"May–Jun, Sep",tip:"No train. Bus from Split or ferry from Bari (Italy)."},
+  "Kotor":        {lat:42.424,lng:18.771,capital:false,country:"Montenegro",hostel:18,dish:"Priganice (~€5)",see:"Old Town Walls & Bay",season:"May–Jun, Sep",tip:"Stunning bay. Bus from Dubrovnik or Podgorica."},
+};
+
+const ROUTES = [
+  {name:"The Mediterranean Classic",badge:"Most Popular",countries:"Portugal — Spain — France — Italy",days:21,cost:"~€900",diff:"medium",featured:false,
+   path:["Lisbon","Madrid","Barcelona","Marseille","Nice","Genoa","Rome","Naples"]},
+  {name:"Heart of Europe",badge:"Top Rated",countries:"Portugal — France — Belgium — Netherlands — Germany — Czechia — Austria — Italy",days:25,cost:"~€1,100",diff:"medium",featured:false,
+   path:["Lisbon","Paris","Brussels","Amsterdam","Berlin","Prague","Vienna","Venice","Milan"]},
+  {name:"Alpine Route",badge:"Scenic",countries:"Italy — Switzerland — France — Austria — Germany",days:14,cost:"~€800",diff:"medium",featured:false,
+   path:["Milan","Zurich","Bern","Geneva","Lyon","Salzburg","Munich","Innsbruck"]},
+  {name:"Balkan Wilderness",badge:"Off-Beat",countries:"Austria — Croatia — Slovenia — Bosnia — Serbia",days:18,cost:"~€650",diff:"hard",featured:false,
+   path:["Vienna","Zagreb","Ljubljana","Split","Dubrovnik","Kotor","Sarajevo","Belgrade"]},
+  {name:"Grand North",badge:"Scenic",countries:"Germany — Denmark — Sweden — Norway",days:16,cost:"~€1,200",diff:"medium",featured:false,
+   path:["Berlin","Hamburg","Copenhagen","Malmo","Stockholm","Gothenburg","Oslo","Bergen"]},
+  {name:"Eastern Europe",badge:"Budget-Friendly",countries:"Austria — Hungary — Poland — Romania — Baltics",days:20,cost:"~€700",diff:"medium",featured:false,
+   path:["Vienna","Budapest","Krakow","Warsaw","Gdansk","Tallinn","Riga","Vilnius"]},
+  {name:"Iberian Full Circuit",badge:"Close to Home",countries:"Portugal — Spain",days:12,cost:"~€500",diff:"easy",featured:false,
+   path:["Porto","Coimbra","Lisbon","Faro","Seville","Barcelona","Valencia"]},
+  {name:"Night Train Adventure",badge:"Featured",countries:"Portugal — Spain — France — Germany — Austria — Italy",days:18,cost:"~€950",diff:"medium",featured:true,
+   path:["Lisbon","Madrid","Barcelona","Paris","Berlin","Vienna","Venice"]},
+];
+
+const CHECKLIST_ITEMS = [
+  "Buy Interrail Global Pass",
+  "Download Rail Planner app (works offline)",
+  "Apply for European Health Insurance Card (free)",
+  "Get travel insurance",
+  "Open a Revolut or Wise account",
+  "Book first night's accommodation",
+  "Get a European SIM card (Airalo eSIM recommended)",
+  "Pack a powerbank (10,000 mAh minimum)",
+  "Bring a padlock for hostel lockers",
+  "Back up documents to cloud",
+  "Download offline maps",
+  "Notify your bank of travel dates",
+  "Pack maximum 40L backpack",
+];
+
+const ACCORDION_DATA = [
+  {q:"What is Interrail and how does Discover EU work?",
+   a:"Interrail is a rail pass that allows unlimited train travel across up to 33 European countries. The Discover EU programme by the European Commission offers free Interrail passes to young Europeans turning 18, as part of a travel experience initiative. You apply online in your application year."},
+  {q:"Which pass should I buy — Global or One Country?",
+   a:"For a multi-country trip, the Global Pass is the way to go. It comes in flexible (travel on a set number of days within a month) or continuous (travel every day for a set period). For young travelers aged 12–27, there is a discounted Youth price. The flexi 10-day-in-1-month or 15-day-in-2-months are the most popular choices."},
+  {q:"How do mandatory reservations work?",
+   a:"On many high-speed trains — especially TGV in France, AVE in Spain, Frecciarossa in Italy, and Thalys/Eurostar — seat reservations are mandatory even with a pass, and cost between €5 and €20 extra per train. Always book these in advance at the train operator's website or at the station. The Rail Planner app shows which trains need reservations."},
+  {q:"How do I use night trains to save money?",
+   a:"Night trains are one of the best travel hacks in Europe. By sleeping on the train you save a night's accommodation (typically €18–40). Book a couchette (shared bunk compartment) for the best value. Key routes: Lisbon–Madrid, Paris–Barcelona, Munich–Rome (Nightjet), Berlin–Vienna, Hamburg–Stockholm."},
+  {q:"What is the best accommodation strategy?",
+   a:"Hostels are the backbone of budget Interrail travel. Dorm beds range from €10 (Eastern Europe) to €45 (Scandinavia). Book through Hostelworld or Booking.com. For longer stays, consider Couchsurfing (free, social) or Workaway (work a few hours in exchange for bed and food). Always book at least the first night of each city in advance."},
+  {q:"How should I handle money across Europe?",
+   a:"Open a Revolut or Wise account before you leave — both give you interbank exchange rates with minimal fees. Withdraw cash at ATMs when needed (avoid airport exchanges). Budget roughly €30–50/day in Eastern Europe, €50–80 in Western Europe, and €80–120 in Scandinavia, covering accommodation, food, and local transport."},
+  {q:"Which apps are essential for the trip?",
+   a:"Rail Planner (offline timetables and pass activation), Rome2Rio (multimodal journey planning), Hostelworld (hostel booking), Revolut (money), XE Currency (exchange rates), Maps.me (offline maps), Google Translate with offline packs, and the local transport apps of major cities."},
+  {q:"Key tips and tricks for Interrail travelers",
+   a:"Always validate your travel day in the Rail Planner app before boarding. Use supermarket happy-hour deals (usually 6–8pm) for cheap food. Tap water is safe to drink across most of Europe — carry a refillable bottle. Left-luggage at stations costs €4–8 per day. Train Wi-Fi is unreliable — download offline maps and offline timetables."},
+];
+
+// ─── RAIL LINES ──────────────────────────────────────────────────────────────
+
+const LINES = [
+  // HIGH SPEED
+  {type:"hs",name:"AVE Madrid–Barcelona",duration:"2h 30m",reservation:"Mandatory (€15–25)",
+   coords:[[40.416,-3.703],[41.649,-0.889],[41.614,0.620],[41.107,1.246],[41.387,2.169]]},
+  {type:"hs",name:"TGV Paris–Lyon–Marseille",duration:"3h 05m",reservation:"Mandatory (€10–20)",
+   coords:[[48.856,2.352],[46.751,4.843],[45.763,4.834],[44.928,4.789],[43.948,4.806],[43.296,5.369]]},
+  {type:"hs",name:"TGV Paris–Bordeaux",duration:"2h 04m",reservation:"Mandatory (€10–20)",
+   coords:[[48.856,2.352],[47.394,0.688],[46.580,0.340],[45.646,0.156],[44.837,-0.579]]},
+  {type:"hs",name:"TGV Paris–Brussels–Amsterdam",duration:"3h 20m",reservation:"Mandatory (€15–25)",
+   coords:[[48.856,2.352],[50.637,3.063],[50.850,4.352],[51.217,4.421],[51.924,4.477],[52.374,4.898]]},
+  {type:"hs",name:"ICE Berlin–Frankfurt–Munich",duration:"3h 55m",reservation:"Recommended",
+   coords:[[52.520,13.405],[51.048,10.331],[49.452,11.077],[48.137,11.575]]},
+  {type:"hs",name:"Frecciarossa Rome–Milan",duration:"2h 55m",reservation:"Mandatory (€10)",
+   coords:[[41.902,12.496],[43.769,11.255],[44.494,11.343],[45.464,9.186]]},
+  {type:"hs",name:"TGV Paris–Strasbourg",duration:"1h 46m",reservation:"Mandatory",
+   coords:[[48.856,2.352],[48.900,6.083],[48.573,7.752]]},
+  {type:"hs",name:"AVE Madrid–Seville",duration:"2h 30m",reservation:"Mandatory",
+   coords:[[40.416,-3.703],[39.479,-3.437],[37.893,-4.779],[37.382,-5.975]]},
+
+  // NIGHT TRAINS
+  {type:"nt",name:"Lusitânia: Lisbon–Madrid",duration:"Overnight (~11h)",reservation:"Required (couchette)",
+   coords:[[38.716,-9.139],[39.461,-8.429],[39.823,-7.490],[39.305,-6.847],[38.917,-6.335],[38.520,-6.394],[38.917,-5.994],[38.342,-6.570],[40.416,-3.703]]},
+  {type:"nt",name:"Nightjet: Vienna–Venice",duration:"Overnight (~9h)",reservation:"Required (couchette)",
+   coords:[[48.208,16.373],[47.809,13.055],[47.268,11.393],[46.497,11.356],[45.440,12.332]]},
+  {type:"nt",name:"Nightjet: Munich–Rome",duration:"Overnight (~12h)",reservation:"Required (couchette)",
+   coords:[[48.137,11.575],[47.268,11.393],[46.497,11.356],[45.073,10.895],[44.494,11.343],[43.769,11.255],[41.902,12.496]]},
+  {type:"nt",name:"Nightjet: Hamburg–Stockholm",duration:"Overnight (~12h)",reservation:"Required (couchette)",
+   coords:[[53.551,9.993],[55.676,12.568],[55.604,13.003],[57.707,11.967],[59.332,18.064]]},
+  {type:"nt",name:"Nightjet: Berlin–Vienna",duration:"Overnight (~9h)",reservation:"Required (couchette)",
+   coords:[[52.520,13.405],[50.867,14.212],[50.075,14.437],[49.196,16.607],[48.208,16.373]]},
+  {type:"nt",name:"Night Train: Paris–Barcelona",duration:"Overnight (~9h)",reservation:"Required",
+   coords:[[48.856,2.352],[43.610,3.876],[42.698,2.897],[41.387,2.169]]},
+
+  // REGIONAL
+  {type:"reg",name:"Porto–Lisbon (Alfa Pendular)",duration:"2h 45m",reservation:"Recommended",
+   coords:[[41.149,-8.611],[40.641,-8.654],[40.209,-8.419],[39.598,-8.408],[38.716,-9.139]]},
+  {type:"reg",name:"Lisbon–Faro",duration:"3h 15m",reservation:"Recommended",
+   coords:[[38.716,-9.139],[38.524,-8.891],[37.945,-8.817],[37.628,-8.665],[37.197,-8.155],[37.019,-7.930]]},
+  {type:"reg",name:"Amsterdam–Cologne–Frankfurt",duration:"4h 30m",reservation:"Recommended",
+   coords:[[52.374,4.898],[51.924,4.477],[50.937,6.960],[50.110,8.682]]},
+  {type:"reg",name:"Frankfurt–Vienna via Nuremberg",duration:"6h 30m",reservation:"Recommended",
+   coords:[[50.110,8.682],[49.452,11.077],[48.137,11.575],[47.809,13.055],[47.797,13.042],[48.208,16.373]]},
+  {type:"reg",name:"Vienna–Budapest",duration:"2h 40m",reservation:"Recommended",
+   coords:[[48.208,16.373],[47.687,17.635],[47.497,19.040]]},
+  {type:"reg",name:"Budapest–Prague",duration:"6h 30m",reservation:"Optional",
+   coords:[[47.497,19.040],[48.840,18.166],[49.196,16.607],[50.075,14.437]]},
+  {type:"reg",name:"Prague–Berlin via Dresden",duration:"4h 30m",reservation:"Optional",
+   coords:[[50.075,14.437],[50.867,14.212],[51.050,13.738],[52.520,13.405]]},
+  {type:"reg",name:"Berlin–Warsaw",duration:"5h 50m",reservation:"Recommended",
+   coords:[[52.520,13.405],[52.405,14.553],[52.407,16.932],[52.237,21.017]]},
+  {type:"reg",name:"Warsaw–Krakow",duration:"2h 20m",reservation:"Recommended",
+   coords:[[52.237,21.017],[51.765,19.457],[50.064,19.944]]},
+  {type:"reg",name:"Vienna–Zagreb",duration:"6h",reservation:"Optional",
+   coords:[[48.208,16.373],[46.559,15.646],[46.056,14.505],[45.815,15.981]]},
+  {type:"reg",name:"Zagreb–Belgrade",duration:"6h 30m",reservation:"Optional",
+   coords:[[45.815,15.981],[45.178,18.014],[44.787,20.457]]},
+  {type:"reg",name:"Belgrade–Sofia",duration:"9h",reservation:"Optional",
+   coords:[[44.787,20.457],[43.320,21.896],[43.013,22.499],[42.697,23.321]]},
+  {type:"reg",name:"Sofia–Istanbul",duration:"8h",reservation:"Optional",
+   coords:[[42.697,23.321],[42.143,24.750],[41.999,26.559],[41.678,26.560],[41.011,28.975]]},
+  {type:"reg",name:"Athens–Thessaloniki",duration:"4h 10m",reservation:"Recommended",
+   coords:[[37.983,23.727],[39.639,22.412],[40.629,22.960]]},
+  {type:"reg",name:"Milan–Zurich",duration:"3h 30m",reservation:"Recommended",
+   coords:[[45.465,9.186],[45.812,9.079],[46.010,8.980],[46.005,8.951],[47.376,8.541]]},
+  {type:"reg",name:"Zurich–Geneva via Bern",duration:"2h 50m",reservation:"Not required",
+   coords:[[47.376,8.541],[46.948,7.447],[46.204,6.143]]},
+  {type:"reg",name:"Munich–Vienna via Salzburg",duration:"3h 50m",reservation:"Optional",
+   coords:[[48.137,11.575],[47.809,13.055],[48.208,16.373]]},
+  {type:"reg",name:"Copenhagen–Stockholm",duration:"5h 30m",reservation:"Recommended",
+   coords:[[55.676,12.568],[55.604,13.003],[56.877,12.923],[57.707,11.967],[59.332,18.064]]},
+  {type:"reg",name:"Stockholm–Oslo",duration:"5h 50m",reservation:"Recommended",
+   coords:[[59.332,18.064],[59.381,16.517],[59.913,10.752]]},
+  {type:"reg",name:"Oslo–Bergen (Bergen Line)",duration:"6h 30m",reservation:"Recommended — most scenic in Europe",
+   coords:[[59.913,10.752],[60.797,8.687],[60.529,7.106],[60.391,5.322]]},
+  {type:"reg",name:"Venice–Trieste–Ljubljana",duration:"4h",reservation:"Optional",
+   coords:[[45.440,12.332],[45.649,13.776],[46.056,14.505]]},
+  {type:"reg",name:"Bucharest–Cluj–Budapest",duration:"12h",reservation:"Recommended",
+   coords:[[44.426,26.102],[46.769,23.589],[47.497,19.040]]},
+  {type:"reg",name:"Madrid–Paris via San Sebastián",duration:"11h",reservation:"Recommended",
+   coords:[[40.416,-3.703],[42.849,-2.676],[43.319,-1.983],[43.368,-1.737],[43.456,-1.498],[44.837,-0.579],[48.856,2.352]]},
+];
+
+const COUNTRIES = {
+  "Portugal":    {code:"pt",lat:39.5,lng:-8.0,interrail:"Yes",currency:"EUR",cost:"Budget",reservation:"Not required"},
+  "Spain":       {code:"es",lat:40.0,lng:-3.7,interrail:"Yes",currency:"EUR",cost:"Medium",reservation:"Mandatory on AVE/AVE MD"},
+  "France":      {code:"fr",lat:46.5,lng:2.3,interrail:"Yes",currency:"EUR",cost:"Medium-High",reservation:"Mandatory on TGV"},
+  "Belgium":     {code:"be",lat:50.5,lng:4.5,interrail:"Yes",currency:"EUR",cost:"Medium",reservation:"Mandatory on Thalys"},
+  "Netherlands": {code:"nl",lat:52.3,lng:5.3,interrail:"Yes",currency:"EUR",cost:"Medium-High",reservation:"Not required"},
+  "Germany":     {code:"de",lat:51.0,lng:10.0,interrail:"Yes",currency:"EUR",cost:"Medium",reservation:"Recommended on ICE"},
+  "Austria":     {code:"at",lat:47.5,lng:14.5,interrail:"Yes",currency:"EUR",cost:"Medium",reservation:"Not required"},
+  "Switzerland": {code:"ch",lat:46.8,lng:8.2,interrail:"Yes — surcharge",currency:"CHF",cost:"Expensive",reservation:"Some trains require reservation"},
+  "Italy":       {code:"it",lat:42.5,lng:12.5,interrail:"Yes",currency:"EUR",cost:"Medium",reservation:"Mandatory on Frecciarossa"},
+  "Czechia":     {code:"cz",lat:49.8,lng:15.5,interrail:"Yes",currency:"CZK",cost:"Budget",reservation:"Not required"},
+  "Hungary":     {code:"hu",lat:47.2,lng:19.5,interrail:"Yes",currency:"HUF",cost:"Budget",reservation:"Not required"},
+  "Croatia":     {code:"hr",lat:45.1,lng:15.4,interrail:"Yes",currency:"EUR",cost:"Budget-Medium",reservation:"Not required"},
+  "Slovenia":    {code:"si",lat:46.1,lng:14.8,interrail:"Yes",currency:"EUR",cost:"Budget",reservation:"Not required"},
+  "Poland":      {code:"pl",lat:52.0,lng:20.0,interrail:"Yes",currency:"PLN",cost:"Budget",reservation:"Not required"},
+  "Romania":     {code:"ro",lat:45.9,lng:25.0,interrail:"Yes",currency:"RON",cost:"Budget",reservation:"Not required"},
+  "Bulgaria":    {code:"bg",lat:42.7,lng:25.5,interrail:"Yes",currency:"BGN",cost:"Budget",reservation:"Not required"},
+  "Greece":      {code:"gr",lat:39.0,lng:22.0,interrail:"Yes",currency:"EUR",cost:"Budget-Medium",reservation:"Not required"},
+  "Denmark":     {code:"dk",lat:56.0,lng:10.0,interrail:"Yes",currency:"DKK",cost:"Expensive",reservation:"Not required"},
+  "Sweden":      {code:"se",lat:60.0,lng:15.0,interrail:"Yes",currency:"SEK",cost:"Expensive",reservation:"Recommended"},
+  "Norway":      {code:"no",lat:65.0,lng:13.0,interrail:"Yes",currency:"NOK",cost:"Very Expensive",reservation:"Recommended"},
+  "Finland":     {code:"fi",lat:64.0,lng:26.0,interrail:"Yes",currency:"EUR",cost:"Expensive",reservation:"Not required"},
+  "Estonia":     {code:"ee",lat:58.5,lng:25.0,interrail:"Yes",currency:"EUR",cost:"Medium",reservation:"Not required"},
+  "Latvia":      {code:"lv",lat:56.8,lng:24.5,interrail:"Yes",currency:"EUR",cost:"Budget",reservation:"Not required"},
+  "Lithuania":   {code:"lt",lat:55.2,lng:24.0,interrail:"Yes",currency:"EUR",cost:"Budget",reservation:"Not required"},
+  "Serbia":      {code:"rs",lat:44.0,lng:21.0,interrail:"No",currency:"RSD",cost:"Budget",reservation:"N/A — not Interrail covered"},
+  "Bosnia":      {code:"ba",lat:44.0,lng:17.5,interrail:"No",currency:"BAM",cost:"Budget",reservation:"N/A — not Interrail covered"},
+  "Montenegro":  {code:"me",lat:42.7,lng:19.4,interrail:"No",currency:"EUR",cost:"Budget",reservation:"N/A — not Interrail covered"},
+};
+
+const ROUTE_SUGGESTIONS = {
+  "lisbon-prague": {cities:["Lisbon","Madrid","Zaragoza","Barcelona","Lyon","Strasbourg","Frankfurt","Nuremberg","Prague"],days:"4–6 days",cost:"~€180",passes:"Global Pass + reservations on AVE and TGV"},
+  "porto-berlin": {cities:["Porto","Lisbon","Madrid","Barcelona","Paris","Cologne","Berlin"],days:"4–5 days",cost:"~€150",passes:"Global Pass + AVE + Thalys reservations"},
+  "lisbon-vienna": {cities:["Lisbon","Madrid","Barcelona","Milan","Venice","Vienna"],days:"5–7 days",cost:"~€200",passes:"Global Pass + AVE + Frecciarossa reservations"},
+  "lisbon-amsterdam": {cities:["Lisbon","Madrid","Paris","Brussels","Amsterdam"],days:"3–4 days",cost:"~€130",passes:"Global Pass + AVE + Thalys reservations"},
+};
+
+const BUDGET_DATA = {
+  west:   {hostel_shared:28,hostel_private:50,airbnb:65,food_daily:25,local:10},
+  central:{hostel_shared:18,hostel_private:35,airbnb:50,food_daily:18,local:7},
+  east:   {hostel_shared:12,hostel_private:22,airbnb:35,food_daily:12,local:5},
+  north:  {hostel_shared:38,hostel_private:65,airbnb:80,food_daily:35,local:12},
+  balkan: {hostel_shared:12,hostel_private:22,airbnb:30,food_daily:10,local:5},
+};
+
+// ─── MAP INIT ────────────────────────────────────────────────────────────────
+
+let map, layerGroups = {hs:[], nt:[], reg:[], cities:[], flags:[]};
+let activeFilters = {hs:true, nt:true, reg:true, cities:true, flags:true};
+
+function initMap() {
+  map = L.map('leaflet-map', {center:[48,12],zoom:5,zoomControl:true,attributionControl:false});
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',{
+    subdomains:'abcd', maxZoom:19
+  }).addTo(map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png',{
+    subdomains:'abcd', maxZoom:19, pane:'shadowPane'
+  }).addTo(map);
+
+  // Attribution minimal
+  L.control.attribution({prefix:'<a href="https://carto.com">CartoDB</a>'}).addTo(map);
+
+  const colors = {hs:'#C1272D', nt:'#1A3558', reg:'#2D7DD2'};
+  const weights = {hs:3, nt:2, reg:2};
+
+  LINES.forEach(line => {
+    const opts = {
+      color: colors[line.type],
+      weight: weights[line.type],
+      opacity: line.type==='hs'?0.85:0.75,
+      dashArray: line.type==='nt'?'8,5':null,
+    };
+    const poly = L.polyline(line.coords, opts);
+    const tooltip = `<div style="background:var(--navy);color:#fff;padding:8px 12px;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:12px;line-height:1.6;min-width:180px">
+      <strong style="display:block;margin-bottom:2px">${line.name}</strong>
+      <span style="color:var(--blue-soft)">Duration: ${line.duration}</span><br>
+      <span style="color:var(--blue-soft)">Reservation: ${line.reservation}</span>
+    </div>`;
+    poly.bindTooltip(tooltip, {sticky:true, opacity:1, className:'clean-tooltip'});
+    poly.on('mouseover', function(){this.setStyle({weight:this.options.weight+2});});
+    poly.on('mouseout', function(){this.setStyle({weight:this.options.weight-2 < weights[line.type] ? weights[line.type] : this.options.weight-2});this.setStyle({weight:weights[line.type]});});
+    layerGroups[line.type].push(poly);
+    poly.addTo(map);
+  });
+
+  // City markers
+  Object.entries(CITIES).forEach(([name, c]) => {
+    const isCapital = c.capital;
+    const svgSize = isCapital ? 14 : 10;
+    const svgBorderW = isCapital ? 3 : 2;
+    const svgColor = isCapital ? '#0B1F3A' : '#2D7DD2';
+
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="width:${svgSize}px;height:${svgSize}px;border-radius:50%;background:${svgColor};border:${svgBorderW}px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.25);transition:transform 200ms;cursor:pointer" class="city-dot"></div>`,
+      iconSize: [svgSize, svgSize],
+      iconAnchor: [svgSize/2, svgSize/2],
+    });
+
+    const popup = L.popup({className:'custom-popup', maxWidth:300, offset:[0,-5]}).setContent(`
+      <div class="popup-header">
+        <div class="popup-city">${name}</div>
+        <div class="popup-country">${c.country}</div>
+      </div>
+      <div class="popup-body">
+        <div class="popup-grid">
+          <div class="popup-field"><label>Hostel/Night</label><span>€${c.hostel}</span></div>
+          <div class="popup-field"><label>Best Season</label><span>${c.season}</span></div>
+          <div class="popup-field"><label>Must See</label><span>${c.see}</span></div>
+          <div class="popup-field"><label>Local Dish</label><span>${c.dish}</span></div>
+        </div>
+      </div>
+      <div class="popup-footer">
+        <div class="popup-tip-label">Interrail Tip</div>
+        <div class="popup-tip-text">${c.tip}</div>
+      </div>
+    `);
+
+    const marker = L.marker([c.lat, c.lng], {icon}).bindPopup(popup);
+    layerGroups.cities.push(marker);
+    marker.addTo(map);
+  });
+
+  // Country flags
+  Object.entries(COUNTRIES).forEach(([name, c]) => {
+    const flagIcon = L.divIcon({
+      className: '',
+      html: `<div style="display:flex;align-items:center;gap:5px;cursor:pointer">
+        <img src="https://flagcdn.com/w40/${c.code}.png" style="width:24px;height:16px;border-radius:3px;border:1.5px solid #0B1F3A;box-shadow:0 2px 6px rgba(0,0,0,0.2);object-fit:cover" onerror="this.style.display='none'">
+        <span style="font-family:'DM Sans',sans-serif;font-size:10px;font-weight:600;color:#0B1F3A;background:rgba(255,255,255,0.88);padding:2px 5px;border-radius:3px;white-space:nowrap;letter-spacing:0.3px">${name}</span>
+      </div>`,
+      iconAnchor: [12, 8],
+    });
+
+    const infoPopup = L.popup({maxWidth:260}).setContent(`
+      <div class="popup-header"><div class="popup-city">${name}</div></div>
+      <div class="popup-body">
+        <div class="popup-grid">
+          <div class="popup-field"><label>Interrail</label><span>${c.interrail}</span></div>
+          <div class="popup-field"><label>Currency</label><span>${c.currency}</span></div>
+          <div class="popup-field"><label>Cost Level</label><span>${c.cost}</span></div>
+          <div class="popup-field"><label>Reservations</label><span>${c.reservation}</span></div>
+        </div>
+      </div>
+    `);
+
+    const flagM = L.marker([c.lat, c.lng], {icon: flagIcon}).bindPopup(infoPopup);
+    layerGroups.flags.push(flagM);
+    flagM.addTo(map);
+  });
+}
+
+// ─── FILTER PILLS ────────────────────────────────────────────────────────────
+
+document.querySelectorAll('.pill').forEach(pill => {
+  pill.addEventListener('click', function() {
+    const f = this.dataset.filter;
+    activeFilters[f] = !activeFilters[f];
+    this.classList.toggle('active', activeFilters[f]);
+    layerGroups[f].forEach(layer => {
+      activeFilters[f] ? layer.addTo(map) : map.removeLayer(layer);
+    });
+  });
+});
+
+// ─── ROUTE PLANNER ───────────────────────────────────────────────────────────
+
+function planRoute() {
+  const origin = document.getElementById('origin').value.trim().toLowerCase();
+  const dest = document.getElementById('dest').value.trim().toLowerCase();
+  const res = document.getElementById('route-result');
+
+  const key = `${origin}-${dest}`;
+  const data = ROUTE_SUGGESTIONS[key];
+
+  if (data) {
+    res.className = 'route-result show';
+    res.innerHTML = `<strong style="color:var(--navy);font-size:13px;display:block;margin-bottom:8px">Suggested Route</strong>
+    ${data.cities.join(' &rarr; ')}<br><br>
+    <strong>Travel days:</strong> ${data.days}<br>
+    <strong>Est. reservation cost:</strong> ${data.cost}<br>
+    <strong>Pass needed:</strong> ${data.passes}`;
+  } else {
+    res.className = 'route-result show';
+    // Generic suggestion
+    const originCity = Object.keys(CITIES).find(c => c.toLowerCase().includes(origin));
+    const destCity = Object.keys(CITIES).find(c => c.toLowerCase().includes(dest));
+    if (originCity && destCity) {
+      res.innerHTML = `<strong style="color:var(--navy);font-size:13px;display:block;margin-bottom:8px">${originCity} &rarr; ${destCity}</strong>
+      For this route, use the <strong>Rail Planner app</strong> (free, works offline) to find the best connections. An Interrail Global Pass covers most of Europe — check if reservations are mandatory for high-speed trains on your route.`;
+    } else {
+      res.innerHTML = `<span style="color:var(--text-sec)">Try: "lisbon" to "prague", "porto" to "berlin", or "lisbon" to "vienna". For all routes, use the Rail Planner app for exact timetables.</span>`;
+    }
+  }
+}
+
+// ─── BUDGET CALCULATOR ───────────────────────────────────────────────────────
+
+function calcBudget() {
+  const days = parseInt(document.getElementById('days').value) || 14;
+  const accom = document.getElementById('accom').value;
+  const region = document.getElementById('region').value;
+  const d = BUDGET_DATA[region];
+  const accomCost = d[`hostel_${accom}`] || d['airbnb'];
+  const food = d.food_daily;
+  const local = d.local;
+  const total_accom = accomCost * days;
+  const total_food = food * days;
+  const total_local = local * days;
+  const pass = days <= 7 ? 199 : days <= 15 ? 299 : 399;
+  const total = total_accom + total_food + total_local + pass;
+
+  const res = document.getElementById('budget-result');
+  res.className = 'budget-result show';
+  res.innerHTML = `
+    <div class="budget-line"><span>Accommodation (${days} nights)</span><span>€${total_accom}</span></div>
+    <div class="budget-line"><span>Food & drink</span><span>€${total_food}</span></div>
+    <div class="budget-line"><span>Local transport</span><span>€${total_local}</span></div>
+    <div class="budget-line"><span>Interrail Pass (est.)</span><span>€${pass}</span></div>
+    <div class="budget-line"><span>Total estimate</span><span>€${total}</span></div>
+  `;
+}
+
+// ─── CHECKLIST ───────────────────────────────────────────────────────────────
+
+function buildChecklist() {
+  const el = document.getElementById('checklist');
+  el.innerHTML = CHECKLIST_ITEMS.map((item, i) => `
+    <div class="check-item" id="chk-${i}" onclick="toggleCheck(${i})">
+      <div class="check-box"></div>
+      <span class="check-label">${item}</span>
+    </div>
+  `).join('');
+}
+
+function toggleCheck(i) {
+  document.getElementById(`chk-${i}`).classList.toggle('checked');
+}
+
+// ─── ROUTES GRID ─────────────────────────────────────────────────────────────
+
+function buildRoutes() {
+  const grid = document.getElementById('routes-grid');
+  const diffClass = {easy:'diff-easy', medium:'diff-medium', hard:'diff-hard'};
+  grid.innerHTML = ROUTES.map(r => `
+    <div class="route-card ${r.featured?'featured':''}">
+      <div class="route-accent"></div>
+      <div class="route-body">
+        <span class="route-badge">${r.badge}</span>
+        <div class="route-name">${r.name}</div>
+        <div class="route-countries">${r.countries}</div>
+        <div class="route-meta">
+          <div class="route-meta-item"><label>Duration</label><span>${r.days} days</span></div>
+          <div class="route-meta-item"><label>Est. Cost</label><span>${r.cost}</span></div>
+          <div class="route-meta-item"><label>Difficulty</label><span class="diff-badge ${diffClass[r.diff]}">${r.diff.charAt(0).toUpperCase()+r.diff.slice(1)}</span></div>
+          <div class="route-meta-item"><label>Countries</label><span>${r.path.length - 1}+</span></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;margin-top:2px">
+          <button class="route-link" onclick="flyToRoute(${JSON.stringify(r.path)})">View on Map</button>
+          <button class="route-link" style="color:var(--text-sec)" onclick="openShareForRoute('${r.name}',${JSON.stringify(r.path)})">Share</button>
+          <button class="route-link" style="color:var(--text-sec)" onclick="saveRouteCard('${r.name}',${JSON.stringify(r.path)})">Save</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function flyToRoute(path) {
+  document.getElementById('map-section').scrollIntoView({behavior:'smooth'});
+  setTimeout(() => {
+    const coords = path.map(city => {
+      const c = CITIES[city];
+      return c ? [c.lat, c.lng] : null;
+    }).filter(Boolean);
+    if (coords.length) {
+      const bounds = L.latLngBounds(coords);
+      map.fitBounds(bounds, {padding:[60,60]});
+    }
+  }, 600);
+}
+
+// ─── ACCORDION ───────────────────────────────────────────────────────────────
+
+function buildAccordion() {
+  const el = document.getElementById('accordion');
+  el.innerHTML = ACCORDION_DATA.map((item, i) => `
+    <div class="accordion-item" id="acc-${i}">
+      <button class="accordion-btn" onclick="toggleAcc(${i})">
+        ${item.q}
+        <svg class="acc-chevron" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </button>
+      <div class="accordion-body">
+        <div class="accordion-body-inner">${item.a}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleAcc(i) {
+  const item = document.getElementById(`acc-${i}`);
+  item.classList.toggle('open');
+}
+
+// ─── STAT COUNTERS ───────────────────────────────────────────────────────────
+
+function initCounters() {
+  const targets = document.querySelectorAll('.stat-num[data-target]');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const el = entry.target;
+        const target = parseInt(el.dataset.target);
+        let current = 0;
+        const step = Math.ceil(target / 40);
+        const timer = setInterval(() => {
+          current = Math.min(current + step, target);
+          el.textContent = current + (target > 10 ? '+' : '');
+          if (current >= target) { el.textContent = target + '+'; clearInterval(timer); }
+        }, 40);
+        observer.unobserve(el);
+      }
+    });
+  }, {threshold: 0.5});
+  targets.forEach(t => observer.observe(t));
+}
+
+// ─── NAVBAR SCROLL ───────────────────────────────────────────────────────────
+
+window.addEventListener('scroll', () => {
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50);
+});
+
+// ─── AUTH STATE ──────────────────────────────────────────────────────────────
+
+let currentUser = null;
+
+function loadAuth() {
+  try {
+    const stored = localStorage.getItem('railmap_user');
+    if (stored) { currentUser = JSON.parse(stored); updateNavAuth(); updateSidebarAuth(); }
+  } catch(e) {}
+}
+
+function saveAuthState() {
+  if (currentUser) localStorage.setItem('railmap_user', JSON.stringify(currentUser));
+  else localStorage.removeItem('railmap_user');
+}
+
+function updateNavAuth() {
+  document.getElementById('nav-loggedout').style.display = currentUser ? 'none' : 'block';
+  document.getElementById('nav-loggedin').style.display = currentUser ? 'block' : 'none';
+  if (currentUser) {
+    const initials = currentUser.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    document.getElementById('user-avatar-btn').textContent = initials;
+    document.getElementById('dd-name').textContent = currentUser.name;
+    document.getElementById('dd-email').textContent = currentUser.email;
+  }
+}
+
+function updateSidebarAuth() {
+  const loggedIn = !!currentUser;
+  // Saved routes
+  document.getElementById('saved-login-prompt').style.display = loggedIn ? 'none' : 'block';
+  document.getElementById('save-current-wrap').style.display = loggedIn ? 'block' : 'none';
+  // Diary
+  document.getElementById('diary-login-prompt').style.display = loggedIn ? 'none' : 'block';
+  document.getElementById('diary-content').style.display = loggedIn ? 'block' : 'none';
+  if (loggedIn) { renderSavedRoutes(); renderDiaryEntries(); }
+}
+
+// ─── AUTH MODAL ──────────────────────────────────────────────────────────────
+
+function openAuth() {
+  document.getElementById('auth-modal').classList.add('open');
+  document.getElementById('auth-error').classList.remove('show');
+}
+
+function closeAuth() {
+  document.getElementById('auth-modal').classList.remove('open');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.modal-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('tab-login').classList.toggle('active', tab==='login');
+  document.getElementById('tab-register').classList.toggle('active', tab==='register');
+  document.getElementById('auth-error').classList.remove('show');
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg; el.classList.add('show');
+}
+
+function getUsers() { try { return JSON.parse(localStorage.getItem('railmap_users')||'[]'); } catch(e){ return []; } }
+function saveUsers(users) { localStorage.setItem('railmap_users', JSON.stringify(users)); }
+
+function handleLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  if (!email || !pass) return showAuthError('Please fill in all fields.');
+  const users = getUsers();
+  const user = users.find(u => u.email===email && u.password===pass);
+  if (!user) return showAuthError('Invalid email or password.');
+  currentUser = {name:user.name, email:user.email, id:user.id};
+  saveAuthState(); updateNavAuth(); updateSidebarAuth();
+  closeAuth(); showToast('Welcome back, ' + user.name.split(' ')[0] + '.', 'success');
+}
+
+function handleRegister() {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass = document.getElementById('reg-pass').value;
+  if (!name || !email || !pass) return showAuthError('Please fill in all fields.');
+  if (pass.length < 6) return showAuthError('Password must be at least 6 characters.');
+  const users = getUsers();
+  if (users.find(u=>u.email===email)) return showAuthError('An account with this email already exists.');
+  const newUser = {id:'u_'+Date.now(), name, email, password:pass};
+  users.push(newUser);
+  saveUsers(users);
+  currentUser = {name, email, id:newUser.id};
+  saveAuthState(); updateNavAuth(); updateSidebarAuth();
+  closeAuth(); showToast('Account created. Welcome, ' + name.split(' ')[0] + '!', 'success');
+}
+
+function handleGoogleLogin() {
+  // Simulate Google OAuth with a friendly demo user
+  const googleNames = ['Alex Ferreira','Maria Santos','João Costa','Ana Rodrigues','Pedro Alves'];
+  const name = googleNames[Math.floor(Math.random()*googleNames.length)];
+  const email = name.toLowerCase().replace(' ','.') + '@gmail.com';
+  const users = getUsers();
+  let user = users.find(u=>u.email===email);
+  if (!user) {
+    user = {id:'g_'+Date.now(), name, email, password:'', google:true};
+    users.push(user); saveUsers(users);
+  }
+  currentUser = {name:user.name, email:user.email, id:user.id};
+  saveAuthState(); updateNavAuth(); updateSidebarAuth();
+  closeAuth(); showToast('Signed in with Google as ' + user.name.split(' ')[0] + '.', 'success');
+}
+
+function handleLogout() {
+  currentUser = null;
+  saveAuthState(); updateNavAuth(); updateSidebarAuth();
+  closeUserMenu(); showToast('Signed out successfully.', 'info');
+}
+
+function toggleUserMenu() {
+  document.getElementById('user-dropdown').classList.toggle('open');
+}
+function closeUserMenu() {
+  document.getElementById('user-dropdown').classList.remove('open');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#nav-loggedin')) closeUserMenu();
+  if (e.target === document.getElementById('auth-modal')) closeAuth();
+  if (e.target === document.getElementById('share-modal')) closeShare();
+});
+
+// ─── SAVED ROUTES ────────────────────────────────────────────────────────────
+
+let lastPlannedRoute = null;
+
+function getSavedRoutes() {
+  if (!currentUser) return [];
+  try { return JSON.parse(localStorage.getItem('railmap_routes_'+currentUser.id)||'[]'); } catch(e){ return []; }
+}
+function setSavedRoutes(routes) {
+  if (!currentUser) return;
+  localStorage.setItem('railmap_routes_'+currentUser.id, JSON.stringify(routes));
+}
+
+function saveCurrentRoute() {
+  if (!currentUser) return openAuth();
+  if (!lastPlannedRoute) return showToast('Plan a route first using the Route Planner above.', 'info');
+  const routes = getSavedRoutes();
+  const name = lastPlannedRoute.join(' → ');
+  if (routes.find(r=>r.cities.join()===lastPlannedRoute.join())) return showToast('Route already saved.', 'info');
+  routes.unshift({id:'r_'+Date.now(), name, cities:lastPlannedRoute, date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})});
+  setSavedRoutes(routes); renderSavedRoutes();
+  showToast('Route saved to your profile.', 'success');
+}
+
+function saveRouteCard(name, path) {
+  if (!currentUser) { openAuth(); return; }
+  const routes = getSavedRoutes();
+  if (routes.find(r=>r.name===name)) return showToast('Route already saved.', 'info');
+  routes.unshift({id:'r_'+Date.now(), name, cities:path, date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})});
+  setSavedRoutes(routes); renderSavedRoutes();
+  showToast('"' + name + '" saved to your profile.', 'success');
+}
+
+function deleteSavedRoute(id) {
+  const routes = getSavedRoutes().filter(r=>r.id!==id);
+  setSavedRoutes(routes); renderSavedRoutes();
+}
+
+function renderSavedRoutes() {
+  const el = document.getElementById('saved-routes-list');
+  const routes = getSavedRoutes();
+  if (!routes.length) {
+    el.innerHTML = '<div class="empty-saved">No saved routes yet. Plan a route or save a curated itinerary to see it here.</div>';
+    return;
+  }
+  el.innerHTML = routes.map(r => `
+    <div class="saved-route-item">
+      <div style="flex:1;min-width:0">
+        <div class="saved-route-name">${r.name}</div>
+        <div class="saved-route-cities">${r.cities.slice(0,4).join(' → ')}${r.cities.length>4?' → ...':''}</div>
+        <div class="saved-route-date">${r.date}</div>
+      </div>
+      <div class="saved-route-actions">
+        <button class="icon-btn" title="View on map" onclick="flyToRoute(${JSON.stringify(r.cities)})">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16M16 6v16"/></svg>
+        </button>
+        <button class="icon-btn" title="Share" onclick="openShareForRoute('${r.name}',${JSON.stringify(r.cities)})">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        </button>
+        <button class="icon-btn del" title="Delete" onclick="deleteSavedRoute('${r.id}')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function scrollToSaved() { document.getElementById('saved-routes-section').scrollIntoView({behavior:'smooth'}); }
+function scrollToDiary() { document.getElementById('diary-section').scrollIntoView({behavior:'smooth'}); }
+
+// ─── TRIP DIARY ──────────────────────────────────────────────────────────────
+
+function getDiary() {
+  if (!currentUser) return [];
+  try { return JSON.parse(localStorage.getItem('railmap_diary_'+currentUser.id)||'[]'); } catch(e){ return []; }
+}
+function setDiary(entries) {
+  if (!currentUser) return;
+  localStorage.setItem('railmap_diary_'+currentUser.id, JSON.stringify(entries));
+}
+function addDiaryEntry() {
+  const city = document.getElementById('diary-city').value.trim();
+  const note = document.getElementById('diary-note').value.trim();
+  if (!city || !note) return showToast('Please fill in city and note.', 'error');
+  const entries = getDiary();
+  entries.unshift({id:'d_'+Date.now(), city, note, date:new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})});
+  setDiary(entries); renderDiaryEntries();
+  document.getElementById('diary-city').value = '';
+  document.getElementById('diary-note').value = '';
+  showToast('Diary entry added.', 'success');
+}
+function deleteDiaryEntry(id) {
+  setDiary(getDiary().filter(e=>e.id!==id)); renderDiaryEntries();
+}
+function renderDiaryEntries() {
+  const el = document.getElementById('diary-entries');
+  const entries = getDiary();
+  if (!entries.length) { el.innerHTML = '<div class="empty-saved" style="padding:0 0 12px">No entries yet. Start writing about your travels.</div>'; return; }
+  el.innerHTML = entries.map(e => `
+    <div class="diary-entry">
+      <button class="diary-del" onclick="deleteDiaryEntry('${e.id}')">&times;</button>
+      <div class="diary-city">${e.city}</div>
+      <div class="diary-date">${e.date}</div>
+      <div class="diary-text">${e.note}</div>
+    </div>
+  `).join('');
+}
+
+// ─── SHARE ───────────────────────────────────────────────────────────────────
+
+let currentShareRoute = null;
+function openShareForRoute(name, cities) {
+  currentShareRoute = {name, cities};
+  const encoded = encodeURIComponent(JSON.stringify({name, cities}));
+  const link = window.location.href.split('?')[0] + '?route=' + encoded;
+  document.getElementById('share-link-input').value = link;
+  document.getElementById('copy-btn').textContent = 'Copy';
+  document.getElementById('copy-btn').classList.remove('copied');
+  document.getElementById('share-modal').classList.add('open');
+}
+function closeShare() { document.getElementById('share-modal').classList.remove('open'); }
+function copyShareLink() {
+  const input = document.getElementById('share-link-input');
+  navigator.clipboard.writeText(input.value).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = 'Copied!'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  }).catch(() => { input.select(); document.execCommand('copy'); });
+}
+function shareWhatsApp() {
+  if (!currentShareRoute) return;
+  const text = encodeURIComponent('Check out this Interrail route: ' + currentShareRoute.name + '\n' + currentShareRoute.cities.join(' → ') + '\n' + document.getElementById('share-link-input').value);
+  window.open('https://wa.me/?text='+text, '_blank');
+}
+function shareEmail() {
+  if (!currentShareRoute) return;
+  const subject = encodeURIComponent('RailMap EU: ' + currentShareRoute.name);
+  const body = encodeURIComponent('Hey!\nCheck out this Interrail route I found:\n\n' + currentShareRoute.cities.join(' → ') + '\n\n' + document.getElementById('share-link-input').value);
+  window.open('mailto:?subject='+subject+'&body='+body);
+}
+
+// ─── WEATHER GUIDE ───────────────────────────────────────────────────────────
+
+const WEATHER_DATA = {
+  "Lisbon":     {spring:"18°C — Warm and sunny. Perfect travel weather.",summer:"27°C — Hot, busy. Book ahead.",autumn:"20°C — Ideal. Fewer crowds.",winter:"13°C — Mild. Great for sightseeing.",tip:"Spring (Apr–May) is the sweet spot for Lisbon."},
+  "Madrid":     {spring:"17°C — Pleasant. Great for museums.",summer:"33°C — Very hot. Start early, siesta midday.",autumn:"18°C — Beautiful. Fewer tourists.",winter:"7°C — Cold but dry. Christmas markets.",tip:"Avoid July–August if heat-sensitive."},
+  "Barcelona":  {spring:"19°C — Perfect. Beaches not crowded yet.",summer:"28°C — Hot and packed. Book everything.",autumn:"22°C — Best month: September.",winter:"10°C — Quiet, mild, enjoyable.",tip:"September is arguably the best month."},
+  "Paris":      {spring:"14°C — Stunning. Chestnuts blooming.",summer:"24°C — Busy. Reservations essential.",autumn:"12°C — Beautiful light. Less crowded.",winter:"5°C — Cold but magical. Museums less busy.",tip:"June and September are ideal."},
+  "Berlin":     {spring:"13°C — Awakening city. Great nightlife.",summer:"23°C — Festivals everywhere.",autumn:"11°C — Crisp. Gallery season.",winter:"1°C — Cold but Christmas markets are worth it.",tip:"July has the most events."},
+  "Vienna":     {spring:"15°C — Ball season ends, parks bloom.",summer:"25°C — Outdoor concerts.",autumn:"13°C — Strudel weather. Quiet museums.",winter:"1°C — Christmas magic. Nightjets busy.",tip:"Spring and autumn are ideal."},
+  "Prague":     {spring:"13°C — Beautiful. Crowds manageable.",summer:"22°C — Very busy. Book hostels early.",autumn:"11°C — Magical light. Beer gardens.",winter:"0°C — Christmas markets are stunning.",tip:"Visit in late spring or early autumn."},
+  "Amsterdam":  {spring:"12°C — Tulip season (Apr). Iconic.",summer:"21°C — Busy, canal swimming.",autumn:"11°C — Cosy cafes, fewer tourists.",winter:"3°C — Moody canals. Ice skating if lucky.",tip:"April for tulips is unmissable."},
+  "Rome":       {spring:"18°C — Perfect. Gelato season starts.",summer:"30°C — Very hot and busy.",autumn:"20°C — Best time to visit.",winter:"10°C — Quiet but chilly.",tip:"October is arguably Rome's best month."},
+  "Budapest":   {spring:"16°C — Thermal baths are perfect.",summer:"27°C — Ruin bars at peak.",autumn:"14°C — Beautiful Danube views.",winter:"2°C — Great deals. Széchenyi baths in snow.",tip:"Late spring or early autumn."},
+  "Oslo":       {spring:"10°C — Nature awakening.",summer:"20°C — Endless daylight. Fjords.",autumn:"9°C — Northern lights start.",winter:"-3°C — Ski season. Expensive but stunning.",tip:"June for midnight sun, September for northern lights."},
+  "Bergen":     {spring:"10°C — Fjords thawing.",summer:"17°C — Best fjord weather.",autumn:"10°C — Moody, dramatic scenery.",winter:"2°C — Snow-capped mountains.",tip:"June–August for the Bergen Line experience."},
+};
+
+function buildWeatherSelect() {
+  const sel = document.getElementById('weather-city-select');
+  Object.keys(WEATHER_DATA).forEach(city => {
+    const opt = document.createElement('option'); opt.value = city; opt.textContent = city;
+    sel.appendChild(opt);
+  });
+}
+
+function updateWeather() {
+  const city = document.getElementById('weather-city-select').value;
+  const el = document.getElementById('weather-display');
+  if (!city || !WEATHER_DATA[city]) { el.innerHTML = ''; return; }
+  const d = WEATHER_DATA[city];
+  const now = new Date().getMonth();
+  let season, seasonName;
+  if (now >= 2 && now <= 4) { season = d.spring; seasonName = 'Spring'; }
+  else if (now >= 5 && now <= 7) { season = d.summer; seasonName = 'Summer'; }
+  else if (now >= 8 && now <= 10) { season = d.autumn; seasonName = 'Autumn'; }
+  else { season = d.winter; seasonName = 'Winter'; }
+  const temp = season.split('°C')[0];
+  const desc = season.split('— ')[1];
+  el.innerHTML = `
+    <div class="weather-card">
+      <div class="weather-city">${city} &mdash; ${seasonName} now</div>
+      <div class="weather-main">
+        <div class="weather-temp">${temp}°C</div>
+        <div class="weather-desc">${desc}</div>
+      </div>
+      <div class="weather-tip">${d.tip}</div>
+    </div>
+    <div style="font-size:11px;color:var(--text-sec);margin-top:8px;line-height:1.6">
+      <strong style="color:var(--navy)">Spring:</strong> ${d.spring}<br>
+      <strong style="color:var(--navy)">Summer:</strong> ${d.summer}<br>
+      <strong style="color:var(--navy)">Autumn:</strong> ${d.autumn}<br>
+      <strong style="color:var(--navy)">Winter:</strong> ${d.winter}
+    </div>
+  `;
+}
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+
+let toastTimer;
+function showToast(msg, type='info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// ─── OVERRIDE planRoute to track last route ──────────────────────────────────
+
+const _origPlanRoute = planRoute;
+function planRoute() {
+  _origPlanRoute();
+  const origin = document.getElementById('origin').value.trim();
+  const dest = document.getElementById('dest').value.trim();
+  const res = document.getElementById('route-result');
+  if (res.classList.contains('show')) {
+    const key = `${origin.toLowerCase()}-${dest.toLowerCase()}`;
+    const data = ROUTE_SUGGESTIONS[key];
+    if (data) { lastPlannedRoute = data.cities; }
+    else {
+      const oCity = Object.keys(CITIES).find(c=>c.toLowerCase().includes(origin.toLowerCase()));
+      const dCity = Object.keys(CITIES).find(c=>c.toLowerCase().includes(dest.toLowerCase()));
+      if (oCity && dCity) lastPlannedRoute = [oCity, dCity];
+    }
+  }
+}
+
+// ─── COMMUNITY ───────────────────────────────────────────────────────────────
+
+let currentRating = 0;
+let activeFeedFilter = 'all';
+
+const SEED_POSTS = [
+  {
+    id:'seed_1', type:'story', author:'Maria Santos', email:'maria.santos@gmail.com',
+    city:'Prague, Czechia', route:'Lisbon → Madrid → Paris → Berlin → Prague',
+    title:'18 days, 5 countries, one unforgettable summer',
+    body:`I did my Interrail in July with my two best friends and it was honestly the best decision of our lives. We started in Lisbon, took the night train to Madrid (tip: book the couchette, it's so worth it), then the AVE to Barcelona, TGV to Paris, and finally the ICE to Berlin and then Prague.\n\nPrague absolutely blew us away. We paid €14/night at a hostel in the old town and the beer was cheaper than water. We ended up staying 4 nights instead of 2.\n\nBiggest lesson: don't overplan. We had a rough itinerary but changed it completely twice based on people we met. That spontaneity is what made the trip.`,
+    rating:5, likes:47, comments:[
+      {id:'c1', author:'João Costa', avatar:'JC', text:'This is exactly the trip I\'m planning! How far in advance did you book the night train from Lisbon to Madrid?'},
+      {id:'c2', author:'Maria Santos', avatar:'MS', text:'About 3 weeks before. Book early in summer, it fills up fast!'},
+      {id:'c3', author:'Pedro Alves', avatar:'PA', text:'Prague is insane value. Did you do the day trip to Kutná Hora?'},
+    ],
+    date:'2025-08-14', ts: 1723593600
+  },
+  {
+    id:'seed_2', type:'tip', author:'João Costa', email:'joao.costa@gmail.com',
+    city:'Vienna, Austria', route:'Vienna → Budapest → Zagreb → Split',
+    title:'The Balkans underrated route nobody talks about',
+    body:`Everyone goes west. I went southeast and it was the best decision I ever made.\n\nVienna → Budapest (2h40 by Railjet, no reservation needed) → Zagreb (6h, scenic mountains) → Split (bus from Zagreb, 5h — no train here unfortunately).\n\nBudget breakdown for 16 days:\n— Interrail pass: €199 youth\n— Accommodation avg: €14/night\n— Food avg: €12/day\n— Total: ~€650 including everything\n\nThe Balkans are just as beautiful as Western Europe but at half the price. Plitvice Lakes from Zagreb is a must. And Split's Diocletian's Palace is unlike anything else.`,
+    rating:5, likes:63, comments:[
+      {id:'c4', author:'Ana Rodrigues', avatar:'AR', text:'Did you need any reservations for the Budapest-Zagreb leg?'},
+      {id:'c5', author:'João Costa', avatar:'JC', text:'No reservation needed! Just showed the pass on the train. Very chill border crossing too.'},
+    ],
+    date:'2025-07-22', ts: 1721606400
+  },
+  {
+    id:'seed_3', type:'story', author:'Ana Rodrigues', email:'ana.rodrigues@gmail.com',
+    city:'Bergen, Norway', route:'Copenhagen → Stockholm → Oslo → Bergen',
+    title:'The Bergen Railway made me cry. In a good way.',
+    body:`I wasn't prepared for what the Oslo–Bergen train would do to me. Six and a half hours of the most spectacular scenery I've ever seen. Snow-capped mountains in August. Glaciers. Tiny wooden houses with grass roofs. Complete silence except for the tracks.\n\nNorway is expensive — I averaged €55/day — but the Bergen Railway is included in the Interrail pass (with a small reservation fee of about €13). Worth every cent.\n\nStay in Bergen for at least 2 nights. The Bryggen wharf is magical especially in the evening. And take the Fløibanen funicular up for views over the whole city.`,
+    rating:5, likes:88, comments:[
+      {id:'c6', author:'Maria Santos', avatar:'MS', text:'Adding this to my next trip immediately. How was the weather?'},
+      {id:'c7', author:'Ana Rodrigues', avatar:'AR', text:'August was around 17°C and very changeable — bring a rain jacket always. But even the moody weather adds to the drama of the landscape.'},
+      {id:'c8', author:'Pedro Alves', avatar:'PA', text:'The Bergen line is absolutely on my list. Did you do the Flåm railway detour?'},
+      {id:'c9', author:'Ana Rodrigues', avatar:'AR', text:'Yes!! Flåm is a short separate branch line from Myrdal. Also covered by Interrail (reservation needed). It descends through waterfalls. Absolutely insane.'},
+    ],
+    date:'2025-09-03', ts: 1725321600
+  },
+  {
+    id:'seed_4', type:'question', author:'Pedro Alves', email:'pedro.alves@gmail.com',
+    city:'Rome, Italy', route:'Milan → Florence → Rome → Naples',
+    title:'Italy with Interrail — is it worth the extra reservation costs?',
+    body:`Planning my Italy leg and realising the Frecciarossa reservations add up (€10 per train). For Milan → Florence → Rome → Naples that's €30 just in reservations on top of the pass.\n\nIs it still worth it vs just buying a cheap point-to-point ticket on Italo? I've seen Italo doing Milan–Rome for €29 sometimes which is less than the reservation fee alone.\n\nWould love to hear from anyone who's done Italy recently with a pass.`,
+    rating:0, likes:34, comments:[
+      {id:'c10', author:'João Costa', avatar:'JC', text:'Good question. Generally if you have a Global Pass covering multiple countries, the pass is worth it for the whole trip. In Italy specifically, check Italo prices first for each leg — sometimes point to point beats the reservation cost.'},
+      {id:'c11', author:'Maria Santos', avatar:'MS', text:'We used the pass in Italy and it was fine. The Frecciarossa is amazing too, very comfortable. I\'d say keep the pass.'},
+    ],
+    date:'2025-06-18', ts: 1718668800
+  },
+  {
+    id:'seed_5', type:'tip', author:'Alex Ferreira', email:'alex.ferreira@gmail.com',
+    city:'Budapest, Hungary', route:'Vienna → Budapest → Krakow → Warsaw',
+    title:'10 money-saving tricks I wish I knew before my Interrail',
+    body:`After 24 days across 7 countries, here's what I actually learned:\n\n1. Night trains save a hostel night. Budget €10-15 for a couchette, save €20-25 on accommodation.\n2. Supermarket dinner at 7pm = 30-50% off in most countries. My record was a full meal in Budapest for €2.80.\n3. City tourist cards are usually not worth it for short stays. Do the math per attraction.\n4. Free water: always refill your bottle at train station toilets. Safe across all Western and Central Europe.\n5. Left luggage at stations (€4-8/day) lets you explore a city before check-in without carrying your 40L bag.\n6. Hostel common rooms are gold. That's where you meet people going to the same next city — share taxis, tips, company.\n7. Rail Planner offline. Download it before leaving WiFi. It has saved me multiple times.\n8. Validate your travel day in the app BEFORE boarding. Inspectors check the timestamp.\n9. Krakow is the cheapest city in Central Europe with a UNESCO old town. Don't skip it.\n10. Keep a small emergency cash fund. Some Balkan stations don't take cards.`,
+    rating:5, likes:112, comments:[
+      {id:'c12', author:'Ana Rodrigues', avatar:'AR', text:'Number 8 is so important!! I almost got fined in Germany because I forgot to validate before boarding. The inspector was actually very understanding but it was stressful.'},
+      {id:'c13', author:'Pedro Alves', avatar:'PA', text:'The supermarket tip is real. Lidl in Prague at 7pm is a different experience 😂'},
+    ],
+    date:'2025-10-01', ts: 1727740800
+  },
+  {
+    id:'seed_6', type:'photo', author:'Sofia Lima', email:'sofia.lima@gmail.com',
+    city:'Cinque Terre, Italy', route:'Genoa → La Spezia → Florence',
+    title:'Cinque Terre from the train — the view nobody photographs',
+    body:`Everyone talks about hiking between the villages in Cinque Terre, but not enough people mention the train view.\n\nThe regional train that runs between La Spezia and Genoa passes through all five villages. Most of it is tunnels but when it emerges between Riomaggiore, Manarola, Vernazza — sit on the sea-facing side (usually the right side heading north from La Spezia) and just stare.\n\nFor about 90 seconds between each tunnel you see the villages from the water, cliffs dropping straight into the Ligurian Sea, colours you didn't think were real. It's one of those things you don't prepare for.\n\nThe regional Cinque Terre train is fully covered by Interrail. No reservation, just hop on.`,
+    rating:5, likes:76, comments:[
+      {id:'c14', author:'Maria Santos', avatar:'MS', text:'Cinque Terre is absolutely on my list. Which village did you stay in?'},
+      {id:'c15', author:'Sofia Lima', avatar:'SL', text:'Riomaggiore for 2 nights. It\'s the smallest and most peaceful of the five. Vernazza has the best harbour view.'},
+    ],
+    date:'2025-07-09', ts: 1720483200
+  }
+];
+
+function getAllPosts() {
+  try {
+    const user_posts = JSON.parse(localStorage.getItem('railmap_community_posts') || '[]');
+    return [...user_posts, ...SEED_POSTS];
+  } catch(e) { return SEED_POSTS; }
+}
+
+function getUserPosts() {
+  try { return JSON.parse(localStorage.getItem('railmap_community_posts') || '[]'); } catch(e) { return []; }
+}
+function setUserPosts(posts) { localStorage.setItem('railmap_community_posts', JSON.stringify(posts)); }
+
+function getLikes() { try { return JSON.parse(localStorage.getItem('railmap_likes') || '{}'); } catch(e) { return {}; } }
+function setLikes(l) { localStorage.setItem('railmap_likes', JSON.stringify(l)); }
+function getPostLikes(id) { try { return JSON.parse(localStorage.getItem('railmap_post_likes_'+id) || '[]'); } catch(e){ return []; } }
+function setPostLikes(id, arr) { localStorage.setItem('railmap_post_likes_'+id, JSON.stringify(arr)); }
+
+function setRating(val) {
+  currentRating = val;
+  document.querySelectorAll('.star-btn').forEach(btn => {
+    btn.classList.toggle('lit', parseInt(btn.dataset.val) <= val);
+  });
+}
+
+function submitPost() {
+  if (!currentUser) return openAuth();
+  const title = document.getElementById('post-title').value.trim();
+  const body = document.getElementById('post-body').value.trim();
+  const city = document.getElementById('post-city').value.trim();
+  const type = document.getElementById('post-type').value;
+  const route = document.getElementById('post-route').value.trim();
+  if (!title) return showToast('Please add a title to your post.', 'error');
+  if (!body) return showToast('Please write something in the body.', 'error');
+  if (!city) return showToast('Please add a city or country.', 'error');
+
+  const post = {
+    id: 'post_' + Date.now(),
+    type, author: currentUser.name, email: currentUser.email,
+    city, route, title, body,
+    rating: currentRating,
+    likes: 0, comments: [],
+    date: new Date().toISOString().split('T')[0],
+    ts: Date.now()
+  };
+  const posts = getUserPosts();
+  posts.unshift(post);
+  setUserPosts(posts);
+
+  // Reset form
+  document.getElementById('post-title').value = '';
+  document.getElementById('post-body').value = '';
+  document.getElementById('post-city').value = '';
+  document.getElementById('post-route').value = '';
+  setRating(0);
+
+  renderFeed();
+  updateCommunityStats();
+  showToast('Your post has been published!', 'success');
+  document.getElementById('community').scrollIntoView({behavior:'smooth'});
+}
+
+function toggleLike(id) {
+  if (!currentUser) return openAuth();
+  const userId = currentUser.id;
+  const likedUsers = getPostLikes(id);
+  const liked = likedUsers.includes(userId);
+  if (liked) {
+    setPostLikes(id, likedUsers.filter(u => u !== userId));
+  } else {
+    setPostLikes(id, [...likedUsers, userId]);
+  }
+  renderFeed();
+  updateCommunityStats();
+}
+
+function isLiked(id) {
+  if (!currentUser) return false;
+  return getPostLikes(id).includes(currentUser.id);
+}
+
+function getLikeCount(post) {
+  return post.likes + getPostLikes(post.id).length - (isLiked(post.id) ? 0 : 0);
+}
+
+function toggleComments(id) {
+  const el = document.getElementById('comments-' + id);
+  if (el) el.classList.toggle('open');
+}
+
+function submitComment(id) {
+  if (!currentUser) return openAuth();
+  const input = document.getElementById('comment-input-' + id);
+  const text = input.value.trim();
+  if (!text) return;
+
+  const posts = getUserPosts();
+  const allPosts = getAllPosts();
+  const isSeed = SEED_POSTS.find(p => p.id === id);
+
+  if (isSeed) {
+    // Store seed comments separately
+    const key = 'railmap_seed_comments_' + id;
+    const extra = JSON.parse(localStorage.getItem(key) || '[]');
+    extra.push({id:'cc_'+Date.now(), author:currentUser.name, avatar:currentUser.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase(), text});
+    localStorage.setItem(key, JSON.stringify(extra));
+  } else {
+    const idx = posts.findIndex(p => p.id === id);
+    if (idx !== -1) {
+      posts[idx].comments.push({id:'cc_'+Date.now(), author:currentUser.name, avatar:currentUser.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase(), text});
+      setUserPosts(posts);
+    }
+  }
+  renderFeed();
+  updateCommunityStats();
+  showToast('Comment added.', 'success');
+}
+
+function getExtraComments(postId) {
+  try { return JSON.parse(localStorage.getItem('railmap_seed_comments_'+postId) || '[]'); } catch(e){ return []; }
+}
+
+function filterFeed(cat, btn) {
+  activeFeedFilter = cat;
+  document.querySelectorAll('.feed-pill').forEach(p => p.classList.toggle('active', p.dataset.cat === cat));
+  renderFeed();
+}
+
+function sortAndRenderFeed() { renderFeed(); }
+
+function renderFeed() {
+  const feed = document.getElementById('post-feed');
+  const sortBy = document.getElementById('feed-sort-sel')?.value || 'new';
+
+  let posts = getAllPosts();
+  if (activeFeedFilter !== 'all') posts = posts.filter(p => p.type === activeFeedFilter);
+
+  if (sortBy === 'new') posts.sort((a,b) => b.ts - a.ts);
+  else if (sortBy === 'likes') {
+    posts.sort((a,b) => (b.likes + getPostLikes(b.id).length) - (a.likes + getPostLikes(a.id).length));
+  } else if (sortBy === 'comments') {
+    posts.sort((a,b) => {
+      const ac = a.comments.length + getExtraComments(a.id).length;
+      const bc = b.comments.length + getExtraComments(b.id).length;
+      return bc - ac;
+    });
+  }
+
+  if (!posts.length) {
+    feed.innerHTML = `<div class="feed-empty">
+      <svg class="feed-empty-icon" viewBox="0 0 48 48" fill="none" stroke="#0B1F3A" stroke-width="2"><rect x="8" y="8" width="32" height="32" rx="4"/><line x1="16" y1="18" x2="32" y2="18"/><line x1="16" y1="24" x2="28" y2="24"/><line x1="16" y1="30" x2="24" y2="30"/></svg>
+      <h3>No posts yet</h3>
+      <p>Be the first to share a story in this category.</p>
+    </div>`;
+    return;
+  }
+
+  feed.innerHTML = posts.map(post => {
+    const initials = post.author.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const avatarColor = stringToColor(post.author);
+    const likeCount = post.likes + getPostLikes(post.id).length;
+    const liked = isLiked(post.id);
+    const tagClass = {story:'tag-story', tip:'tag-tip', question:'tag-question', photo:'tag-photo'}[post.type] || 'tag-story';
+    const tagLabel = {story:'Story', tip:'Tip', question:'Question', photo:'Photo Post'}[post.type] || 'Story';
+    const stars = post.rating > 0 ? Array.from({length:5},(_,i) => `<span style="color:${i<post.rating?'#f59e0b':'#D6E0EE'}">&#9733;</span>`).join('') : '';
+    const allComments = [...post.comments, ...getExtraComments(post.id)];
+    const commentCount = allComments.length;
+
+    return `<div class="post-card" id="card-${post.id}">
+      <div class="post-card-header">
+        <div class="post-avatar" style="background:${avatarColor}">${initials}</div>
+        <div class="post-author-info">
+          <div class="post-author-name">${post.author}</div>
+          <div class="post-author-meta">
+            <span class="post-country-tag">${post.city}</span>
+            <span class="post-type-tag ${tagClass}">${tagLabel}</span>
+            ${stars ? `<span class="post-stars">${stars}</span>` : ''}
+          </div>
+        </div>
+        <div class="post-date">${formatDate(post.date)}</div>
+      </div>
+      <div class="post-body">
+        <div class="post-title">${escHtml(post.title)}</div>
+        <div class="post-text collapsed" id="text-${post.id}">${escHtml(post.body).replace(/\n/g,'<br>')}</div>
+        <button class="post-read-more" onclick="toggleExpand('${post.id}', this)">Read more</button>
+      </div>
+      ${post.route ? `<div class="post-route-tag" onclick="flyToNamedRoute('${post.route}')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z"/><path d="M8 2v16M16 6v16"/></svg>
+        ${escHtml(post.route)}
+      </div>` : ''}
+      <div class="post-footer">
+        <div class="post-actions">
+          <button class="action-btn ${liked?'liked':''}" onclick="toggleLike('${post.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="${liked?'currentColor':'none'}"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            ${likeCount}
+          </button>
+          <button class="action-btn" onclick="toggleComments('${post.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            ${commentCount} ${commentCount === 1 ? 'reply' : 'replies'}
+          </button>
+          <button class="action-btn" onclick="openShareForRoute('${escHtml(post.title)}', [])">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            Share
+          </button>
+        </div>
+      </div>
+      <div class="comments-section" id="comments-${post.id}">
+        ${allComments.map(c => `
+          <div class="comment-item">
+            <div class="comment-avatar" style="background:${stringToColor(c.author)}">${c.avatar || c.author.slice(0,2).toUpperCase()}</div>
+            <div class="comment-body">
+              <div class="comment-author">${escHtml(c.author)}</div>
+              <div class="comment-text">${escHtml(c.text)}</div>
+            </div>
+          </div>
+        `).join('')}
+        <div class="comment-form">
+          <input class="comment-input" id="comment-input-${post.id}" placeholder="${currentUser ? 'Add a reply...' : 'Sign in to reply...'}" ${!currentUser?'readonly':''} onkeydown="if(event.key==='Enter')submitComment('${post.id}')" />
+          <button class="comment-submit" onclick="submitComment('${post.id}')">Reply</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleExpand(id, btn) {
+  const el = document.getElementById('text-' + id);
+  const collapsed = el.classList.toggle('collapsed');
+  el.classList.toggle('collapsed', !el.classList.contains('collapsed') ? false : true);
+  if (el.classList.contains('collapsed')) {
+    el.classList.remove('collapsed');
+    btn.textContent = 'Read less';
+  } else {
+    el.classList.add('collapsed');
+    btn.textContent = 'Read more';
+  }
+}
+
+function flyToNamedRoute(routeStr) {
+  const cities = routeStr.split(/→|->|–|-/).map(s=>s.trim()).filter(Boolean);
+  const coords = cities.map(name => {
+    const match = Object.keys(CITIES).find(c => c.toLowerCase() === name.toLowerCase());
+    return match ? [CITIES[match].lat, CITIES[match].lng] : null;
+  }).filter(Boolean);
+  if (coords.length) {
+    document.getElementById('map-section').scrollIntoView({behavior:'smooth'});
+    setTimeout(() => map.fitBounds(L.latLngBounds(coords), {padding:[60,60]}), 600);
+  }
+}
+
+function updateCommunityStats() {
+  const posts = getAllPosts();
+  const totalLikes = posts.reduce((s,p) => s + p.likes + getPostLikes(p.id).length, 0);
+  const totalComments = posts.reduce((s,p) => s + p.comments.length + getExtraComments(p.id).length, 0);
+  const countries = new Set(posts.map(p => p.city.split(',').pop().trim())).size;
+  const postsEl = document.getElementById('stat-posts');
+  const countriesEl = document.getElementById('stat-countries-rep');
+  const likesEl = document.getElementById('stat-likes');
+  const commentsEl = document.getElementById('stat-comments-ct');
+  if (postsEl) postsEl.textContent = posts.length;
+  if (countriesEl) countriesEl.textContent = countries;
+  if (likesEl) likesEl.textContent = totalLikes;
+  if (commentsEl) commentsEl.textContent = totalComments;
+}
+
+function updatePostFormVisibility() {
+  document.getElementById('post-form-gate').style.display = currentUser ? 'none' : 'block';
+  document.getElementById('post-form-body').style.display = currentUser ? 'flex' : 'none';
+}
+
+function stringToColor(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  const colors = ['#1A3558','#2C5282','#2D7DD2','#0B3954','#1B4F72','#154360','#1A5276','#1F618D'];
+  return colors[Math.abs(hash) % colors.length];
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'});
+}
+
+// Patch updateSidebarAuth to also refresh community form
+const _origUpdateSidebarAuth = updateSidebarAuth;
+updateSidebarAuth = function() {
+  _origUpdateSidebarAuth();
+  updatePostFormVisibility();
+  renderFeed();
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  initMap();
+  buildChecklist();
+  buildRoutes();
+  buildAccordion();
+  initCounters();
+  buildWeatherSelect();
+  loadAuth();
+  renderFeed();
+  updateCommunityStats();
+  updatePostFormVisibility();
+});
+</script>
+</body>
+</html>
